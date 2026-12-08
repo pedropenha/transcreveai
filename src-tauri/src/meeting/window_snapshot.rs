@@ -108,7 +108,7 @@ mod imp {
     /// Full image path of `pid` (`QueryFullProcessImageNameW`), or `None` when
     /// the process cannot be opened (e.g. elevated/system processes — those
     /// windows keep an empty `exe_name` and simply never match a rule).
-    fn process_image_name(pid: u32) -> Option<String> {
+    pub(crate) fn process_image_name(pid: u32) -> Option<String> {
         unsafe {
             let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let _guard = HandleGuard(handle);
@@ -136,6 +136,8 @@ mod imp {
     }
 }
 
+#[cfg(target_os = "windows")]
+pub(crate) use imp::process_image_name;
 #[cfg(target_os = "windows")]
 pub use imp::EnumWindowsSource;
 

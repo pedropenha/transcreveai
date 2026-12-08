@@ -802,6 +802,33 @@ const MeetingSession: React.FC<{ meetingId: string }> = ({ meetingId }) => {
               </div>
             )}
 
+            {summaryPhase === "awaiting" && (
+              <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning-soft p-3 text-sm text-text">
+                <TriangleAlert
+                  size={14}
+                  aria-hidden="true"
+                  className="mt-0.5 shrink-0 text-warning"
+                />
+                <div className="flex flex-col gap-2">
+                  <p className="font-medium">
+                    {t("meeting.window.summary.awaitingTitle")}
+                  </p>
+                  <p>{t("meeting.window.summary.awaiting")}</p>
+                  <button
+                    type="button"
+                    className="self-start rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent-soft"
+                    onClick={() => {
+                      invoke("cli_agent_reconnect_claude").catch((e) =>
+                        console.warn("cli_agent_reconnect_claude failed:", e),
+                      );
+                    }}
+                  >
+                    {t("meeting.window.summary.reconnect")}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {summaryPhase === "error" && (
               <div className="flex items-start gap-2 rounded-md border border-error/40 bg-error-soft p-3 text-sm text-text">
                 <TriangleAlert

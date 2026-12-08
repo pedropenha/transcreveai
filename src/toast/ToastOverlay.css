@@ -8,7 +8,8 @@
    is anchored to the window's bottom edge, so expand/collapse grows upward
    while the toast's anchor above the Flow Bar never moves.
    Keep card heights in sync with toastWindowHeight() in toastView.ts:
-   stage padding 16 + card (56 notice / 104 notice+action / 72 detection /
+   stage padding 16 + card (notice: noticeCardHeight() — 64..104, +48 with
+   actions / 72 detection /
    240 detection with menu). The detection card is a fixed dark surface
    (--toast-*) in both themes. Layout runs on a 4 px grid; the card is
    width-responsive (container query) because the native window is 376 px
@@ -153,14 +154,6 @@
   align-items: center;
   gap: 10px;
 }
-.ticon {
-  flex: none;
-  color: var(--t-accent);
-}
-.ticon-warn {
-  flex: none;
-  color: var(--t-accent);
-}
 .ttexts {
   min-width: 0;
   display: flex;
@@ -222,76 +215,6 @@
   outline: 2px solid var(--flowbar-accent);
   outline-offset: 2px;
 }
-.tclose {
-  margin-inline-start: auto;
-}
-
-/* Expanded action row: primary "Iniciar Notetaker" + ▾ menu toggle. */
-.tactions {
-  height: 48px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  border-top: 1px solid var(--t-hair);
-}
-.tprimary {
-  flex: 1;
-  height: 32px;
-  border: 0;
-  border-radius: var(--radius-md);
-  -webkit-appearance: none;
-  appearance: none;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ov-cta-ink);
-  background: var(--flowbar-accent);
-  cursor: pointer;
-  transition:
-    filter var(--motion-duration-interaction) var(--motion-easing-standard),
-    transform var(--motion-duration-fast) var(--motion-easing-standard);
-}
-.tprimary:hover {
-  filter: brightness(1.08);
-}
-.tprimary:active {
-  transform: scale(0.98);
-}
-.tprimary:focus-visible {
-  outline: 2px solid var(--flowbar-text);
-  outline-offset: 2px;
-}
-/* Secondary text button for two-choice notices (FR-009-09 "Parar"): same
- * 32 px row height as .tprimary, ghost styling. */
-.tsecondary {
-  height: 32px;
-  flex: none;
-  padding: 0 14px;
-  border: 1px solid var(--t-border);
-  border-radius: var(--radius-md);
-  -webkit-appearance: none;
-  appearance: none;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--t-muted);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    background-color var(--motion-duration-interaction)
-      var(--motion-easing-standard),
-    color var(--motion-duration-interaction) var(--motion-easing-standard);
-}
-.tsecondary:hover {
-  background: var(--t-hair);
-  color: var(--flowbar-text);
-}
-.tsecondary:focus-visible {
-  outline: 2px solid var(--flowbar-accent);
-  outline-offset: 2px;
-}
 /* ▾ menu — four FR-008-08 rows, part of the card so hover never drops. */
 .tmenu {
   flex: none;
@@ -330,55 +253,55 @@
   outline-offset: -2px;
 }
 
-/* Generic toast://show notice - icon + message (+ X on hover). Auto-height
- * (min 56 px): a wrapped message grows the card, the measured height is
- * reported to the native window. The message column is the only flexible
- * item (flex 1 1 auto + min-width 0) so long text wraps inside the card
- * instead of being clipped by its overflow boundary. */
-.tnotice {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  padding: 0;
+/* ---- Notice card (toast://show) ----------------------------------------- */
+/* Same identity as the detection card (.tmeeting): dark overlay surface,
+ * --radius-xl, cream CTA, the shared ✕ countdown badge on the top-start
+ * corner. Layout on the 4 px grid, mirrored by `noticeCardHeight` in
+ * toastView.ts: 16 padding | [amber tile 32] 12 [message, 1–4 lines × 18]
+ * | 16, plus 12 + a 36 px action row when the notice has buttons. Height is
+ * auto: the webview reports the card's full height (action row included). */
+.tcard.tnotice {
   height: auto;
-  min-height: 56px;
-  position: relative; /* anchors the countdown bar */
-}
-/* Expanded notice with an action button (FR-008-14): stacks the message
- * row over the .tactions row, same two-row layout as .tcard.expanded.
- * Height is auto (min 104 px): a long message grows the card and the
- * webview reports the measured height - no clipped text. */
-.tnotice.expanded {
-  flex-direction: column;
-  align-items: stretch;
-  height: auto;
-  min-height: 104px;
+  min-height: 64px;
+  border: 0;
+  position: relative; /* anchors the ✕ badge */
+  overflow: visible; /* the badge sits 8 px outside the corner */
+  padding: 16px;
+  gap: 12px;
+  border-radius: var(--radius-xl);
+  background: var(--toast-card-bg);
+  color: var(--toast-card-text);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 10%),
+    var(--toast-shadow);
 }
 .tnotice-main {
-  min-height: 56px;
   min-width: 0;
-  flex: 1 1 auto;
-  box-sizing: border-box;
-  /* 19 = (56 - 18 line) / 2: a one-line notice is exactly 56 px tall and a
-     wrapped one keeps the same optical padding above and below. */
-  padding: 19px 14px;
   display: flex;
-  align-items: flex-start;
+  align-items: center; /* tile centred on 1–4 lines, like .tmeeting */
   gap: 12px;
 }
-.tnotice-main .ticon,
-.tnotice-main .ticon-warn {
-  margin-top: 1px; /* centre the 16 px glyph on the first 18 px line */
+.tnotice-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--toast-card-text);
+  background: color-mix(in srgb, var(--ov-text) 10%, transparent);
 }
-.tnotice-main .tclose {
-  margin-block: -3px; /* 24 px target centred on the first text line */
+.tnotice-icon.warn {
+  color: var(--flowbar-warning);
+  background: color-mix(in srgb, var(--flowbar-warning) 18%, transparent);
 }
 .tnotice-msg {
   min-width: 0;
   flex: 1 1 0;
   font-size: 13px;
   line-height: 18px;
-  color: var(--flowbar-text);
+  color: var(--toast-card-text);
   overflow-wrap: anywhere;
   overflow: hidden;
   display: -webkit-box;
@@ -404,33 +327,57 @@
 }
 .tnotice-translation .tnotice-body {
   display: block;
-  color: var(--t-muted);
+  color: var(--toast-card-muted);
   font-size: 12.5px;
   line-height: 18px;
 }
-/* Self-dismiss countdown — a hairline that shrinks to zero; hover pauses
- * it (animation-play-state) and animationend dismisses the notice. */
-.tnotice-life {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  background: var(--t-accent);
-  transform-origin: left center;
-  animation-name: tnotice-life;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-  opacity: 0.7;
+/* Action row: secondary (ghost) then the cream primary, end-aligned. */
+.tnotice-actions {
+  height: 36px;
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
-@keyframes tnotice-life {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
-  }
+.tnotice-actions button {
+  height: 36px;
+  border: 0;
+  padding: 0 16px;
+  border-radius: 10px;
+  -webkit-appearance: none;
+  appearance: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-interaction)
+      var(--motion-easing-standard),
+    transform var(--motion-duration-fast) var(--motion-easing-standard);
+}
+.tnotice-primary {
+  color: var(--toast-cta-text);
+  background: var(--toast-cta-bg);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%);
+}
+.tnotice-primary:hover {
+  background: var(--toast-cta-bg-hover);
+}
+.tnotice-secondary {
+  color: var(--toast-card-text);
+  background: color-mix(in srgb, var(--ov-text) 10%, transparent);
+}
+.tnotice-secondary:hover {
+  background: color-mix(in srgb, var(--ov-text) 16%, transparent);
+}
+.tnotice-actions button:active {
+  transform: scale(0.98);
+}
+.tnotice-actions button:focus-visible {
+  outline: 2px solid var(--toast-cta-bg);
+  outline-offset: 2px;
 }
 
 /* FR-008-09 confirmation: coral dot + "Gravando - <App>". */
@@ -622,16 +569,17 @@
   }
 }
 
-/* Discreet close - a 20 px badge on the card's top-start corner (outside the
- * row, so it never overlaps the actions); shown on hover / focus. */
+/* Close - a 24 px badge on the card's top-start corner (outside the row, so
+ * it never overlaps the actions). Always visible: its ring drains over the
+ * 30 s collapse countdown (FR-008-10). */
 .tdismiss {
   position: absolute;
-  top: -6px;
-  inset-inline-start: -6px;
-  width: 20px;
-  height: 20px;
+  top: -8px;
+  inset-inline-start: -8px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 1px solid var(--toast-card-border);
+  border: none;
   border-radius: 50%;
   -webkit-appearance: none;
   appearance: none;
@@ -642,13 +590,42 @@
   background: var(--ov-raised);
   box-shadow: var(--toast-shadow);
   cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--motion-duration-interaction)
+  transition: background var(--motion-duration-interaction)
     var(--motion-easing-standard);
 }
-.tmeeting:hover .tdismiss,
-.tdismiss:focus-visible {
-  opacity: 1;
+.tdismiss > svg:not(.tdismiss-ring) {
+  position: relative;
+}
+.tdismiss-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Start at 12 o'clock and drain clockwise. */
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.tdismiss-track,
+.tdismiss-time {
+  fill: none;
+  stroke-width: 1.5;
+}
+.tdismiss-track {
+  stroke: var(--toast-card-border);
+}
+.tdismiss-time {
+  stroke: var(--toast-cta-bg);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation-name: tdismiss-drain;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes tdismiss-drain {
+  to {
+    stroke-dashoffset: 100;
+  }
 }
 .tdismiss:hover {
   background: color-mix(in srgb, var(--ov-raised) 80%, var(--ov-text));

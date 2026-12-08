@@ -172,6 +172,35 @@ pub enum LlmError {
     /// `{0}` is a bounded, secret-redacted detail string.
     #[error("provider error: {0}")]
     Provider(String),
+    /// An agent CLI (`cli_agent/*`) failed for a known reason. Carries only
+    /// the kind — the CLI's own text stays in the (redacted) log.
+    #[error("agent CLI failed: {0}")]
+    Cli(CliFailure),
+}
+
+/// Why an agent CLI call failed — classified from the CLI's own output so the
+/// app can react (reconnect the login, wait, retry) instead of showing it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CliFailure {
+    /// The CLI's sign-in expired or is missing — the app reconnects it.
+    LoginRequired,
+    /// The subscription's usage window is exhausted — retry later.
+    UsageLimit,
+    /// The CLI could not reach its service — transient.
+    Network,
+    /// Anything else (kept generic).
+    Other,
+}
+
+impl std::fmt::Display for CliFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::LoginRequired => "login required",
+            Self::UsageLimit => "usage limit reached",
+            Self::Network => "network error",
+            Self::Other => "unknown error",
+        })
+    }
 }
 
 #[allow(dead_code)] // retry classification — driven by `router`'s policy (T-067 callers).
@@ -182,7 +211,11 @@ impl LlmError {
     pub fn is_transient(&self) -> bool {
         matches!(
             self,
-            Self::Network(_) | Self::Timeout | Self::RateLimited { .. } | Self::Unavailable(_)
+            Self::Network(_)
+                | Self::Timeout
+                | Self::RateLimited { .. }
+                | Self::Unavailable(_)
+                | Self::Cli(CliFailure::Network)
         )
     }
 

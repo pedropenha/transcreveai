@@ -1188,12 +1188,15 @@
     "neverAskFor": "Nunca perguntar para {{app}}",
     "ignoreMeeting": "Ignorar esta reunião",
     "dismiss": "Dispensar",
+    "autoCollapse": "Recolhe em 30 s — passe o mouse para pausar",
     "recording": "Gravando · {{app}}",
     "meetingPending": "Reunião detectada — passe o mouse para reabrir o toast",
     "keepRecording": "Continuar gravando",
     "extend30": "Estender 30 min",
     "checkinContinue": "Continuar",
     "checkinStop": "Parar",
+    "autoDismiss": "Fecha sozinho — passe o mouse para pausar",
+    "reconnectClaude": "Reconectar",
     "retryProcessing": "Tentar novamente",
     "openSettings": "Abrir configurações",
     "copyNotice": "Copiar aviso"
@@ -1259,6 +1262,9 @@
         "disabled": "Configure uma chave de provedor de IA nas Configurações para habilitar resumos de reunião. A transcrição e suas notas não dependem disso.",
         "generating": "Gerando resumo…",
         "error": "Falha ao gerar o resumo.",
+        "awaitingTitle": "Resumo pendente",
+        "awaiting": "A transcrição está salva. Sua conta do Claude precisa ser reconectada — o resumo será gerado assim que ela voltar.",
+        "reconnect": "Reconectar",
         "retry": "Tentar novamente",
         "empty": "Nenhum resumo ainda.",
         "edit": "Editar",
@@ -1555,6 +1561,13 @@
       "micAndSystem": "Mic + áudio do sistema",
       "micOnly": "Somente microfone",
       "controlError": "Não foi possível controlar a gravação."
+    },
+    "detected": {
+      "title": "Reunião detectada",
+      "now": "Agora · {{app}}",
+      "start": "Iniciar Notetaker",
+      "dismiss": "Dispensar",
+      "error": "Não foi possível iniciar o Notetaker: a reunião já terminou."
     },
     "detection": {
       "active": "Detecção ativa: Zoom, Teams, Meet, Webex e Discord. Tudo fica neste computador.",

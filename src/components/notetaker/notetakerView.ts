@@ -9,8 +9,10 @@ import type {
   MeetingListItem,
   MeetingListStatus,
   MeetingSegment,
+  PendingDetection,
   SourceApp,
 } from "@/bindings";
+import type { ToastStateEvent } from "@/toast/toastView";
 import { groupEntriesByDay, type DayGroup } from "../home/homeView";
 
 export type ChipTone = "success" | "accent" | "warning" | "error" | "neutral";
@@ -280,4 +282,24 @@ export function detectionStatus(
     return "paused";
   }
   return "active";
+}
+
+/**
+ * The detection the Notetaker offers again as "Reunião detectada"
+ * (FR-008-10): the toast collapsed without an answer and nothing is
+ * recording yet. Mirrors the backend's `toast_pending_detection`; `auto_start`
+ * detections are already recording.
+ */
+export function detectedMeeting(
+  state: ToastStateEvent | null,
+  hasLive: boolean,
+): PendingDetection | null {
+  const detection = state?.detection;
+  if (!state?.collapsed || !detection || hasLive) return null;
+  if (detection.action === "auto_start") return null;
+  return {
+    detection_id: detection.detection_id,
+    app_label: detection.app_label,
+    exe: detection.exe,
+  };
 }

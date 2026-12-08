@@ -19,6 +19,7 @@
 //! disabled; transcription and notes never touch this module (FR-009-21).
 
 mod anthropic;
+pub mod claude_session;
 pub mod cli_agent;
 mod http;
 mod openai_compat;

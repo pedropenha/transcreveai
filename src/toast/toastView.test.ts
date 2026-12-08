@@ -2,12 +2,17 @@ import assert from "node:assert/strict";
 import {
   CONFIRMATION_MS,
   COLLAPSE_AFTER_MS,
+  CHECKIN_COUNTDOWN_MS,
+  countdownExpiry,
+  isWarningKind,
   meetingMenuItems,
   noticeActionFor,
-  noticeBlocksCollapse,
-  noticeSelfDismisses,
+  noticeCardHeight,
   NOTICE_AUTO_DISMISS_MS,
+  reportedWindowHeight,
   resolveToastView,
+  toastCountdownMs,
+  toastCountdownRunning,
   startsRecording,
   toastWindowHeight,
   type MeetingDetection,
@@ -127,14 +132,31 @@ assert.equal(
   }),
   "notice-expanded",
 );
-assert.equal(noticeBlocksCollapse(checkinNotice), true);
-assert.equal(noticeBlocksCollapse(notice), false);
-// Auto-dismiss: ordinary notices get the 30 s countdown; check-in is exempt
-// (it awaits an answer), and no notice at all renders no bar.
-assert.equal(noticeSelfDismisses(notice), true);
-assert.equal(noticeSelfDismisses(checkinNotice), false);
-assert.equal(noticeSelfDismisses(null), false);
-assert.equal(NOTICE_AUTO_DISMISS_MS < COLLAPSE_AFTER_MS, true);
+// Every toast carries the ✕ countdown ring: 30 s by default, the check-in
+// keeps its 2-min answer window; nothing on screen → no countdown.
+const noticeState = (n: ToastNotice): ToastStateEvent => ({
+  collapsed: false,
+  detection: null,
+  notice: n,
+});
+assert.equal(toastCountdownMs(meeting), COLLAPSE_AFTER_MS);
+assert.equal(toastCountdownMs(noticeState(notice)), NOTICE_AUTO_DISMISS_MS);
+assert.equal(
+  toastCountdownMs(noticeState(checkinNotice)),
+  CHECKIN_COUNTDOWN_MS,
+);
+assert.equal(CHECKIN_COUNTDOWN_MS, 120_000);
+assert.equal(NOTICE_AUTO_DISMISS_MS, 30_000);
+assert.equal(toastCountdownMs(idle), null);
+// A detection outranks a notice (the card shown is the meeting card).
+assert.equal(
+  toastCountdownMs({ collapsed: false, detection, notice: checkinNotice }),
+  COLLAPSE_AFTER_MS,
+);
+// Detection cards collapse to the amber dot; notices are dismissed.
+assert.equal(countdownExpiry(meeting), "collapse");
+assert.equal(countdownExpiry(noticeState(notice)), "dismiss");
+assert.equal(countdownExpiry(idle), null);
 const checkin = noticeActionFor("checkin");
 assert.equal(checkin?.command, "meeting_checkin_respond");
 assert.deepEqual(checkin?.args, { keepRecording: true });
@@ -242,17 +264,68 @@ assert.deepEqual(
 );
 
 // Timings per spec.
-assert.equal(COLLAPSE_AFTER_MS, 60_000);
+assert.equal(COLLAPSE_AFTER_MS, 30_000);
 assert.equal(CONFIRMATION_MS, 3_000);
 
 // Window heights track the view; hidden reports 0 (never requested anyway).
 assert.equal(toastWindowHeight("hidden", false), 0);
 assert.equal(toastWindowHeight("confirming", false), 88);
-assert.equal(toastWindowHeight("notice", false), 88);
+assert.equal(toastWindowHeight("notice", false), 96); // 64 card + 32 pad
 assert.equal(toastWindowHeight("expanded", false), 104); // 72 card + 32 pad
 assert.equal(toastWindowHeight("expanded", true), 272); // + 168 menu
-assert.equal(toastWindowHeight("notice-expanded", false), 136);
-assert.equal(toastWindowHeight("notice-expanded", true), 136);
+assert.equal(toastWindowHeight("notice-expanded", false), 144); // 112 + 32
+assert.equal(toastWindowHeight("notice-expanded", true), 144);
+
+// Notice card height per wrapped line count (1–4 lines, the clamp): the
+// action row is always part of the card, so the window never clips the
+// "Tentar novamente" button when the message wraps.
+assert.equal(noticeCardHeight(1, false), 64); // 16 + 32 icon + 16
+assert.equal(noticeCardHeight(2, false), 68); // 16 + 36 text + 16
+assert.equal(noticeCardHeight(3, false), 86);
+assert.equal(noticeCardHeight(4, false), 104);
+assert.equal(noticeCardHeight(1, true), 112); // + 12 gap + 36 button
+assert.equal(noticeCardHeight(2, true), 116);
+assert.equal(noticeCardHeight(3, true), 134);
+assert.equal(noticeCardHeight(4, true), 152);
+// Past the clamp the message stops growing.
+assert.equal(noticeCardHeight(9, true), noticeCardHeight(4, true));
+assert.equal(noticeCardHeight(0, false), noticeCardHeight(1, false));
+
+// Reported window height = the card's full content (scrollHeight covers
+// anything the card's overflow clips) + 32 px stage padding; the per-view
+// map only stands in before the card is measured.
+assert.equal(
+  reportedWindowHeight({ offsetHeight: 112, scrollHeight: 112 }, 96),
+  144,
+);
+assert.equal(
+  reportedWindowHeight({ offsetHeight: 104, scrollHeight: 152 }, 96),
+  184,
+);
+assert.equal(
+  reportedWindowHeight({ offsetHeight: 0, scrollHeight: 0 }, 96),
+  96,
+);
+assert.equal(reportedWindowHeight(null, 144), 144);
+for (let lines = 1; lines <= 4; lines++) {
+  const card = noticeCardHeight(lines, true);
+  assert.equal(
+    reportedWindowHeight({ offsetHeight: card, scrollHeight: card }, 0),
+    card + 32,
+  );
+}
+
+// Warning kinds render the amber alert icon (the Claude reconnect included).
+assert.equal(isWarningKind("meeting_error"), true);
+assert.equal(isWarningKind("claude_reconnect"), true);
+assert.equal(isWarningKind("meeting_summary_pending"), true);
+assert.equal(isWarningKind("info"), false);
+assert.equal(isWarningKind(undefined), false);
+
+// "Reconectar" runs the in-app Claude login — no meeting id needed.
+const reconnect = noticeActionFor("reconnect_claude");
+assert.equal(reconnect?.command, "cli_agent_reconnect_claude");
+assert.equal(reconnect?.labelKey, "reconnectClaude");
 
 console.log("toastView tests passed");
 
@@ -265,3 +338,26 @@ const withNullIcon: MeetingDetection = { ...detection, icon: null };
 assert.equal(withIcon.icon, "data:image/png;base64,AAAA");
 assert.equal(withNullIcon.icon, null);
 assert.equal(detection.icon, undefined);
+
+// The ✕ countdown ring (FR-008-10), shared by every toast: ticks on the
+// meeting card and on notices, pauses while the cursor is over the card,
+// keyboard focus is inside it, or the ▾ menu is open (WCAG 2.2.1: the user
+// controls the time limit).
+const ringIdle = { hovered: false, focused: false, menuOpen: false };
+for (const view of ["expanded", "notice", "notice-expanded"] as const) {
+  assert.equal(toastCountdownRunning(view, ringIdle), true, view);
+  assert.equal(
+    toastCountdownRunning(view, { ...ringIdle, hovered: true }),
+    false,
+  );
+  assert.equal(
+    toastCountdownRunning(view, { ...ringIdle, focused: true }),
+    false,
+  );
+  assert.equal(
+    toastCountdownRunning(view, { ...ringIdle, menuOpen: true }),
+    false,
+  );
+}
+assert.equal(toastCountdownRunning("confirming", ringIdle), false);
+assert.equal(toastCountdownRunning("hidden", ringIdle), false);

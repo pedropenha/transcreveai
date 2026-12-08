@@ -2,10 +2,10 @@
 //!
 //! Pieces delivered here:
 //!
-//! - [`consent`]: **S1** — who holds the microphone, read from the Windows
-//!   `CapabilityAccessManager\ConsentStore\microphone` registry tree behind
-//!   the [`consent::MicUsageSource`] trait (`RegNotifyChangeKeyValue` for
-//!   wake-ups, 2 s polling fallback — FR-008-01).
+//! - [`consent`] + [`audio_sessions`]: **S1** — who holds the microphone,
+//!   behind the [`consent::MicUsageSource`] trait, polled every 2 s
+//!   (FR-008-01). Windows reads the active WASAPI capture sessions; the
+//!   registry ConsentStore it read before froze on Windows 11 26H2.
 //! - [`window_snapshot`]: **S2** — visible top-level windows (pid, exe, title)
 //!   via `EnumWindows`, behind [`window_snapshot::WindowSnapshotSource`].
 //! - [`classifier`]: pure function mapping (mic usages × windows ×
@@ -30,6 +30,9 @@
 //! `commands::detector::detector_respond` and by the T-069 auto-start path).
 
 pub(crate) mod app_icon;
+// Windows S1 source; its pure helpers are also exercised by the tests.
+#[cfg(any(target_os = "windows", test))]
+mod audio_sessions;
 mod classifier;
 mod consent;
 mod detector;
@@ -52,7 +55,7 @@ pub use monitor::{MicUsageMonitor, POLL_INTERVAL};
 pub use window_snapshot::{WindowInfo, WindowSnapshotSource};
 
 #[cfg(target_os = "windows")]
-pub use consent::ConsentStoreSource;
+pub use audio_sessions::WasapiSessionSource;
 #[cfg(target_os = "macos")]
 pub use consent::MacMicUsageSource;
 #[cfg(target_os = "windows")]
@@ -80,9 +83,11 @@ pub fn start(app: &tauri::AppHandle) {
         let app = app.clone();
         match std::thread::Builder::new()
             .name("meeting-mic-monitor".to_string())
-            .spawn(move || run(app, shared, ConsentStoreSource::new(), EnumWindowsSource))
+            .spawn(move || run(app, shared, WasapiSessionSource::new(), EnumWindowsSource))
         {
-            Ok(_) => log::info!("Meeting detector started (ConsentStore + window snapshots)"),
+            Ok(_) => {
+                log::info!("Meeting detector started (WASAPI capture sessions + window snapshots)")
+            }
             Err(e) => log::error!("Failed to spawn meeting mic monitor: {e}"),
         }
     }

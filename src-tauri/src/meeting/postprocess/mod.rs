@@ -117,8 +117,11 @@ pub(crate) enum Job {
     /// Steps 4–5 only (`meeting_regenerate_summary`, FR-009-20).
     SummaryOnly {
         meeting_id: String,
-        reply: oneshot::Sender<CommandResult<()>>,
+        reply: Option<oneshot::Sender<CommandResult<()>>>,
     },
+    /// Redo the summary of every finished meeting left "Resumo pendente" by
+    /// an expired Claude login — queued once the sign-in is back.
+    ResumePending,
 }
 
 /// Outcome of the summary step — drives `meetings.summary_status` (and, for
@@ -134,6 +137,10 @@ pub(crate) enum SummaryOutcome {
     Empty,
     /// An LLM failure that survived `complete_with_retry` — retriable.
     Failed(CommandError),
+    /// The Claude Code login expired and no other provider could stand in:
+    /// the summary stays `pending` (transcript kept) and is redone by itself
+    /// once the app reconnects the login.
+    AwaitingReconnect,
 }
 
 /// Handle to the post-processing worker. Managed as Tauri state; the
@@ -171,6 +178,13 @@ impl MeetingPostProcessor {
             meeting_id,
             reply: None,
         }) {
+            log::error!("Meeting post-processing channel closed: {e}");
+        }
+    }
+
+    /// Redo the pending summaries (the Claude sign-in is back).
+    pub fn resume_pending_summaries(&self) {
+        if let Err(e) = self.tx.send(Job::ResumePending) {
             log::error!("Meeting post-processing channel closed: {e}");
         }
     }
@@ -225,15 +239,38 @@ pub fn init(app: &AppHandle) {
 pub(crate) struct Worker {
     pub(crate) app: AppHandle,
     conn: Option<Connection>,
+    /// Provider standing in for the active one during the current job (the
+    /// summary fell back because the Claude login expired). Reset per job.
+    pub(crate) llm_override: Option<String>,
+}
+
+/// Finished meetings whose summary was left pending (expired Claude login).
+pub(crate) fn pending_summary_ids(meetings: &[Meeting]) -> Vec<String> {
+    meetings
+        .iter()
+        .filter(|m| m.status == "ready" && m.summary_status == "pending")
+        // Rows migrated with the column default may already hold a summary.
+        .filter(|m| {
+            m.summary_md
+                .as_deref()
+                .is_none_or(|md| md.trim().is_empty())
+        })
+        .map(|m| m.id.clone())
+        .collect()
 }
 
 impl Worker {
     fn new(app: AppHandle) -> Self {
-        Self { app, conn: None }
+        Self {
+            app,
+            conn: None,
+            llm_override: None,
+        }
     }
 
     fn run(&mut self, rx: mpsc::Receiver<Job>) {
         for job in rx {
+            self.llm_override = None;
             match job {
                 Job::Full { meeting_id, reply } => {
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -267,7 +304,17 @@ impl Worker {
                             "Meeting summary regeneration failed unexpectedly",
                         ))
                     });
-                    let _ = reply.send(result);
+                    if let Some(reply) = reply {
+                        let _ = reply.send(result);
+                    }
+                }
+                Job::ResumePending => {
+                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        self.resume_pending()
+                    }));
+                    if let Err(panic) = result {
+                        log::error!("Resuming pending meeting summaries panicked: {panic:?}");
+                    }
                 }
             }
         }
@@ -431,9 +478,16 @@ impl Worker {
         self.emit_progress(meeting_id, STEP_REFINE, 2, PCT_REFINE_DONE);
         self.emit_progress(meeting_id, STEP_DIARIZE, 3, PCT_DIARIZE_DONE);
 
+        let mut awaiting_reconnect = false;
         match self.summarize(&meeting) {
             SummaryOutcome::Failed(e) => {
                 return self.fail(meeting_id, "summary_failed", e);
+            }
+            SummaryOutcome::AwaitingReconnect => {
+                // Only the summary is missing: the meeting is ready with its
+                // transcript, "Resumo pendente" until the login is back.
+                awaiting_reconnect = true;
+                crate::llm::claude_session::report_login_failure(&self.app, meeting_id);
             }
             SummaryOutcome::Disabled => {
                 self.emit_toast(
@@ -447,7 +501,9 @@ impl Worker {
         self.emit_progress(meeting_id, STEP_SUMMARY, 4, PCT_SUMMARY_DONE);
 
         let meeting = self.meeting(meeting_id).unwrap_or(meeting);
-        self.suggest_title(&meeting);
+        if !awaiting_reconnect {
+            self.suggest_title(&meeting);
+        }
         self.emit_progress(meeting_id, STEP_TITLE, 5, PCT_TITLE_DONE);
 
         self.persist_status(meeting_id, "ready", None);
@@ -482,6 +538,13 @@ impl Worker {
                 return Err(self.disabled_error());
             }
             SummaryOutcome::Failed(e) => return Err(e),
+            SummaryOutcome::AwaitingReconnect => {
+                crate::llm::claude_session::report_login_failure(&self.app, meeting_id);
+                return Err(CommandError::new(
+                    CommandErrorCode::Provider,
+                    "The Claude account needs to be reconnected",
+                ));
+            }
         }
         self.emit_progress(meeting_id, STEP_SUMMARY, 4, PCT_SUMMARY_DONE);
         let meeting = self.meeting(meeting_id).unwrap_or(meeting);
@@ -489,6 +552,35 @@ impl Worker {
         self.emit_progress(meeting_id, STEP_TITLE, 5, PCT_TITLE_DONE);
         self.emit_progress(meeting_id, STEP_DONE, TOTAL_STEPS, 100);
         Ok(())
+    }
+
+    /// Summary-only pass over every meeting left "Resumo pendente". A meeting
+    /// that still cannot be summarized keeps its pending status (or turns
+    /// `error` for any other failure, like a manual regeneration would).
+    fn resume_pending(&mut self) {
+        let meetings = match self.conn().map(|c| SqliteMeetingRepository::new(c).list()) {
+            Ok(Ok(meetings)) => meetings,
+            Ok(Err(e)) => {
+                log::warn!("Failed to list meetings for pending summaries: {e}");
+                return;
+            }
+            Err(_) => return,
+        };
+        for meeting_id in pending_summary_ids(&meetings) {
+            self.llm_override = None;
+            log::info!("Meeting {meeting_id}: redoing the pending summary");
+            if let Err(e) = self.run_summary_only(&meeting_id) {
+                log::warn!("Meeting {meeting_id}: pending summary still failed: {e:?}");
+                // Still waiting on the login: the rest would fail the same
+                // way and the reconnect toast is already up.
+                let still_pending = self
+                    .meeting(&meeting_id)
+                    .is_ok_and(|m| m.summary_status == "pending");
+                if still_pending {
+                    break;
+                }
+            }
+        }
     }
 
     /// FR-009-22: unrecoverable step failure → `error` + retry toast.
@@ -563,6 +655,32 @@ mod tests {
                 "percent": 90,
             })
         );
+    }
+
+    fn meeting(status: &str, summary_status: &str) -> Meeting {
+        Meeting {
+            status: status.to_string(),
+            summary_status: summary_status.to_string(),
+            ..Meeting::new("m", "manual")
+        }
+    }
+
+    #[test]
+    fn only_finished_meetings_with_a_pending_summary_are_resumed() {
+        let waiting = meeting("ready", "pending");
+        let rows = vec![
+            waiting.clone(),
+            meeting("recording", "pending"),
+            meeting("processing", "pending"),
+            meeting("ready", "ready"),
+            meeting("ready", "error"),
+            meeting("ready", "disabled"),
+            Meeting {
+                summary_md: Some("# Resumo".to_string()),
+                ..meeting("ready", "pending")
+            },
+        ];
+        assert_eq!(pending_summary_ids(&rows), vec![waiting.id]);
     }
 
     #[test]

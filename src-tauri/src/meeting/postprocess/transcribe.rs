@@ -14,6 +14,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tauri::Manager;
 
@@ -34,7 +35,7 @@ use crate::settings::{AppSettings, VadBackend};
 use crate::stt::local::LocalSttProvider;
 use crate::stt::orchestrator::SttOrchestrator;
 use crate::stt::selection::effective_meeting_model_id;
-use crate::stt::types::{AudioBuffer, SttOptions};
+use crate::stt::types::{AudioBuffer, SttError, SttOptions};
 
 use super::coverage::{covered_ranges, pending_spans, resolve_spans, BlockSpan};
 use super::prompt::speaker_for_track;
@@ -52,6 +53,46 @@ struct PendingBlock {
     /// Owed lifetime — the caller keeps `scanned` alive for the whole step.
     block: ScannedBlock,
     span: BlockSpan,
+}
+
+/// Waits between attempts while the local engine is loading or leased to a
+/// dictation (`SttError::ModelNotReady`) — exponential, ~15 s in total, so
+/// the last blocks of a meeting are not lost to a model that is a moment
+/// away from ready.
+pub(crate) const MODEL_WAIT_BACKOFF: &[Duration] = &[
+    Duration::from_millis(250),
+    Duration::from_millis(500),
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+    Duration::from_secs(8),
+];
+
+/// What `transcribe_block` needs from the engine: the orchestrator plus the
+/// wait between `ModelNotReady` retries.
+struct BlockEngine<'a> {
+    orchestrator: &'a SttOrchestrator,
+    wait_for_model: &'a dyn Fn(Duration),
+}
+
+/// Run `attempt`, and while it fails with `ModelNotReady` call `wait` with
+/// the next `backoff` step and try again. Any other error, or the last
+/// `ModelNotReady` once the steps run out, is returned as is.
+pub(crate) fn retry_while_model_not_ready<T>(
+    mut attempt: impl FnMut() -> Result<T, SttError>,
+    mut wait: impl FnMut(Duration),
+    backoff: &[Duration],
+) -> Result<T, SttError> {
+    let mut steps = backoff.iter();
+    loop {
+        match attempt() {
+            Err(SttError::ModelNotReady) => match steps.next() {
+                Some(delay) => wait(*delay),
+                None => return Err(SttError::ModelNotReady),
+            },
+            other => return other,
+        }
+    }
 }
 
 impl Worker {
@@ -163,6 +204,21 @@ impl Worker {
             // the real audio length (`block_timeout`).
             timeout: SttOrchestrator::block_timeout(0.0),
         };
+        // Between "model not ready" retries: sleep (this is the dedicated
+        // post-processing thread), then reload the model if it was unloaded
+        // meanwhile — a leased engine just needs the wait.
+        let wait_for_model = |delay: Duration| {
+            std::thread::sleep(delay);
+            if !tm.is_model_loaded() {
+                if let Err(e) = tm.load_model(&model_id) {
+                    log::warn!("Meeting model reload while waiting failed: {e}");
+                }
+            }
+        };
+        let engine = BlockEngine {
+            orchestrator: &orchestrator,
+            wait_for_model: &wait_for_model,
+        };
         let text_pipeline = transcript_pipeline(&settings);
         let mut vad = self.make_vad(&settings).ok_or_else(|| {
             CommandError::new(
@@ -174,7 +230,7 @@ impl Worker {
         let total = pending.len();
         for (done, pending) in pending.iter().enumerate() {
             match self.transcribe_block(
-                &orchestrator,
+                &engine,
                 vad.as_mut(),
                 &opts,
                 &text_pipeline,
@@ -319,7 +375,7 @@ impl Worker {
     /// That gap predates this change.
     fn transcribe_block(
         &mut self,
-        orchestrator: &SttOrchestrator,
+        engine: &BlockEngine<'_>,
         vad: &mut dyn VoiceActivityDetector,
         opts: &SttOptions,
         text_pipeline: &PipelineInput,
@@ -361,9 +417,23 @@ impl Worker {
                 timeout: SttOrchestrator::block_timeout(audio.duration_secs()),
                 ..opts.clone()
             };
-            let outcome = orchestrator
-                .transcribe_blocking(audio, &opts)
-                .map_err(|e| anyhow::anyhow!("meeting block transcription failed: {}", e))?;
+            let outcome = retry_while_model_not_ready(
+                || {
+                    engine
+                        .orchestrator
+                        .transcribe_blocking(audio.clone(), &opts)
+                },
+                |delay| {
+                    log::debug!(
+                        "Meeting {}: local model not ready, retrying in {} ms",
+                        meeting.id,
+                        delay.as_millis()
+                    );
+                    (engine.wait_for_model)(delay);
+                },
+                MODEL_WAIT_BACKOFF,
+            )
+            .map_err(|e| anyhow::anyhow!("meeting block transcription failed: {}", e))?;
             let raw = outcome.transcript.text.trim();
             if raw.is_empty() {
                 continue;
@@ -387,5 +457,75 @@ impl Worker {
             self.emit_segment(&segment);
         }
         Ok(produced)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    const BACKOFF: &[Duration] = &[
+        Duration::from_millis(250),
+        Duration::from_millis(500),
+        Duration::from_secs(1),
+    ];
+
+    #[test]
+    fn waits_with_backoff_while_the_model_is_not_ready() {
+        let mut script = vec![
+            Err(SttError::ModelNotReady),
+            Err(SttError::ModelNotReady),
+            Ok(7),
+        ]
+        .into_iter();
+        let waits = RefCell::new(Vec::new());
+        let result = retry_while_model_not_ready(
+            || script.next().unwrap(),
+            |d| waits.borrow_mut().push(d),
+            BACKOFF,
+        );
+        assert_eq!(result.unwrap(), 7);
+        assert_eq!(
+            *waits.borrow(),
+            vec![Duration::from_millis(250), Duration::from_millis(500)]
+        );
+    }
+
+    #[test]
+    fn gives_up_once_the_backoff_is_exhausted() {
+        let calls = RefCell::new(0);
+        let waits = RefCell::new(Vec::new());
+        let result: Result<u8, SttError> = retry_while_model_not_ready(
+            || {
+                *calls.borrow_mut() += 1;
+                Err(SttError::ModelNotReady)
+            },
+            |d| waits.borrow_mut().push(d),
+            BACKOFF,
+        );
+        assert!(matches!(result, Err(SttError::ModelNotReady)));
+        assert_eq!(*calls.borrow(), BACKOFF.len() + 1);
+        assert_eq!(*waits.borrow(), BACKOFF.to_vec());
+    }
+
+    #[test]
+    fn other_errors_are_not_retried() {
+        let waits = RefCell::new(Vec::new());
+        let result: Result<u8, SttError> = retry_while_model_not_ready(
+            || Err(SttError::Provider("boom".into())),
+            |d| waits.borrow_mut().push(d),
+            BACKOFF,
+        );
+        assert!(matches!(result, Err(SttError::Provider(_))));
+        assert!(waits.borrow().is_empty());
+    }
+
+    #[test]
+    fn production_backoff_is_bounded() {
+        let total: Duration = MODEL_WAIT_BACKOFF.iter().sum();
+        assert!(total >= Duration::from_secs(10));
+        assert!(total <= Duration::from_secs(60));
+        assert!(MODEL_WAIT_BACKOFF.windows(2).all(|w| w[0] <= w[1]));
     }
 }

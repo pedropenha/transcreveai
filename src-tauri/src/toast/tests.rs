@@ -168,3 +168,53 @@ fn state_payload_always_serializes_all_keys() {
         serde_json::json!({"collapsed": true, "detection": null, "notice": null})
     );
 }
+
+fn detection(action: Option<&str>) -> ToastDetection {
+    ToastDetection {
+        detection_id: "chrome.exe:1:1000".into(),
+        app_label: "Google Meet".into(),
+        exe: "chrome.exe".into(),
+        action: action.map(str::to_string),
+        started_at: None,
+    }
+}
+
+fn state_with(collapsed: bool, det: Option<ToastDetection>) -> ToastState {
+    ToastState {
+        collapsed,
+        detection: det,
+        ..ToastState::default()
+    }
+}
+
+#[test]
+fn pending_detection_is_the_collapsed_unanswered_detection() {
+    let pending = pending_detection(&state_with(true, Some(detection(None))))
+        .expect("a collapsed detection is pending");
+    assert_eq!(pending.detection_id, "chrome.exe:1:1000");
+    assert_eq!(pending.app_label, "Google Meet");
+    assert_eq!(pending.exe, "chrome.exe");
+}
+
+#[test]
+fn no_pending_detection_while_the_toast_is_still_open() {
+    assert!(pending_detection(&state_with(false, Some(detection(None)))).is_none());
+}
+
+#[test]
+fn no_pending_detection_without_a_detection() {
+    assert!(pending_detection(&state_with(true, None)).is_none());
+}
+
+#[test]
+fn auto_started_detection_is_not_pending() {
+    // auto_start already began recording: nothing for the user to answer.
+    let state = state_with(true, Some(detection(Some("auto_start"))));
+    assert!(pending_detection(&state).is_none());
+}
+
+#[test]
+fn ask_detection_is_pending_once_collapsed() {
+    let state = state_with(true, Some(detection(Some("ask"))));
+    assert!(pending_detection(&state).is_some());
+}

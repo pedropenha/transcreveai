@@ -526,7 +526,7 @@ fn kill_process_tree_sync(child: &mut tokio::process::Child) {
 /// grandchildren mid-call (AC-012-05). Stays armed through the success path
 /// as well: a shim that exits but leaves a grandchild holding our pipes is
 /// torn down with it.
-pub(super) struct ChildTreeGuard {
+pub(crate) struct ChildTreeGuard {
     child: tokio::process::Child,
     armed: bool,
 }
@@ -568,6 +568,66 @@ impl Drop for ChildTreeGuard {
             kill_process_tree_sync(&mut self.child);
         }
     }
+}
+
+/// Env names the interactive sign-in also needs beyond the whitelist: the
+/// CLI opens the user's browser through the shell (`COMSPEC` on Windows) and
+/// honors `BROWSER` when the user picked one.
+const LOGIN_EXTRA_ENV: &[&str] = &["COMSPEC", "BROWSER", "DISPLAY", "WAYLAND_DISPLAY"];
+
+/// Start the CLI's own sign-in (`claude auth login`) without a console
+/// window or a TTY. The spike on Claude Code 2.1.318 confirmed it opens the
+/// browser with a `localhost` callback and finishes by itself once the user
+/// approves — nothing is typed. The returned guard kills the process tree
+/// when dropped (sign-in finished, timed out, or the app is closing).
+pub(crate) fn spawn_login(
+    binary: &Path,
+    argv: &[&str],
+    spec: &CliAgentSpec,
+) -> Result<ChildTreeGuard, LlmError> {
+    #[cfg(windows)]
+    if !binary
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("exe") || ext.eq_ignore_ascii_case("com"))
+    {
+        return Err(LlmError::Provider(
+            "batch and script launchers cannot be executed".into(),
+        ));
+    }
+    let extra: Vec<&str> = spec
+        .extra_env
+        .iter()
+        .chain(LOGIN_EXTRA_ENV)
+        .copied()
+        .collect();
+    let mut cmd = tokio::process::Command::new(binary);
+    cmd.args(argv)
+        .env_clear()
+        .envs(sanitized_env(&extra))
+        .current_dir(std::env::temp_dir())
+        // No stdin: the CLI must not wait on a pasted code — the browser
+        // callback completes the sign-in. Output carries the OAuth URL;
+        // it is discarded, never logged.
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    #[cfg(unix)]
+    {
+        cmd.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd.spawn().map(ChildTreeGuard::new).map_err(|e| {
+        log::warn!(
+            "cli_agent {}: failed to start sign-in: {e}",
+            spec.provider_id
+        );
+        LlmError::Provider(format!("could not start the '{}' CLI", spec.binary))
+    })
 }
 
 /// Spawn `binary argv…` with a sanitized environment, an optional stdin

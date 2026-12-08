@@ -1,9 +1,11 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import SoundBarsIcon from "@/components/icons/SoundBarsIcon";
 import AppLogo from "./AppLogo";
+import { CountdownDismiss } from "./CountdownDismiss";
 import {
+  COLLAPSE_AFTER_MS,
   meetingMenuItems,
   type DetectorAction,
   type MeetingDetection,
@@ -24,13 +26,21 @@ interface MeetingCardProps {
   onRespond: (action: DetectorAction) => void;
   onToggleMenu: () => void;
   onHoverChange: (hovered: boolean) => void;
-  onPointerMove: () => void;
+  /** Restarts the ✕ ring when it changes (new detection, failed collapse). */
+  countdownKey: string;
+  /** The ✕ countdown ring ticks (false while hovered, focused, menu open). */
+  countdownRunning: boolean;
+  /** The ring ran out: collapse the toast (FR-008-10). */
+  onCountdownEnd: () => void;
+  /** Keyboard focus entered / left the card (holds the countdown). */
+  onFocusChange: (focused: boolean) => void;
   onMenuKeyDown: (e: React.KeyboardEvent) => void;
 }
 
 /** FR-008-07/08: the always-expanded "Reunião detectada" card — app icon,
  *  title + "● Agora · <App>", cream "Iniciar Notetaker" split button whose
- *  chevron opens the action menu; ✕ shows on hover/focus. */
+ *  chevron opens the action menu; the ✕ carries a ring that drains over
+ *  COLLAPSE_AFTER_MS and collapses the card when it empties. */
 const MeetingCard: React.FC<MeetingCardProps> = ({
   detection,
   menuOpen,
@@ -41,7 +51,10 @@ const MeetingCard: React.FC<MeetingCardProps> = ({
   onRespond,
   onToggleMenu,
   onHoverChange,
-  onPointerMove,
+  countdownKey,
+  countdownRunning,
+  onCountdownEnd,
+  onFocusChange,
   onMenuKeyDown,
 }) => {
   const { t } = useTranslation();
@@ -52,7 +65,10 @@ const MeetingCard: React.FC<MeetingCardProps> = ({
       className={`tcard tmeeting ${menuOpen ? "menu-open" : ""}`}
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
-      onPointerMove={onPointerMove}
+      onFocus={() => onFocusChange(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) onFocusChange(false);
+      }}
       // Menu arrows live on the card, not the menu: a mouse-opened menu
       // on an unfocused webview can leave focus on the trigger — events
       // there never reach a `.tmenu`-level handler.
@@ -89,14 +105,15 @@ const MeetingCard: React.FC<MeetingCardProps> = ({
             <ChevronDown size={16} aria-hidden="true" />
           </button>
         </div>
-        <button
-          type="button"
-          className="tdismiss"
-          aria-label={t("toast.dismiss")}
-          {...pressable("meeting-close", () => onRespond("dismiss"))}
-        >
-          <X size={10} aria-hidden="true" />
-        </button>
+        <CountdownDismiss
+          label={t("toast.dismiss")}
+          title={t("toast.autoCollapse")}
+          durationMs={COLLAPSE_AFTER_MS}
+          isRunning={countdownRunning}
+          resetKey={countdownKey}
+          onExpire={onCountdownEnd}
+          pressProps={pressable("meeting-close", () => onRespond("dismiss"))}
+        />
       </div>
       {menuOpen && (
         <div

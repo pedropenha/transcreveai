@@ -307,6 +307,52 @@ pub async fn complete_with_retry(
     complete_with_policy(provider, req, RetryPolicy::default()).await
 }
 
+/// Other configured providers a summary can fall back to when the active one
+/// is unusable (the Claude Code login expired): HTTP providers with a key and
+/// a model, in settings order. CLI agents are never auto-picked here (each
+/// has its own session to check), nor is the active provider itself.
+pub fn fallback_routes(
+    settings: &AppSettings,
+    key_for: impl Fn(&str) -> Option<String>,
+    purpose: LlmPurpose,
+    input_chars: usize,
+) -> Vec<LlmRoute> {
+    if settings.offline_mode {
+        return Vec::new();
+    }
+    settings
+        .post_process_providers
+        .iter()
+        .filter(|p| p.id != settings.post_process_provider_id)
+        .filter(|p| !cli_agent::is_cli_agent(&p.id))
+        .filter_map(|p| {
+            resolve_route_for_provider(settings, p.clone(), key_for(&p.id), purpose, input_chars)
+                .ok()
+        })
+        .collect()
+}
+
+/// `complete_for_purpose` against a provider other than the active one —
+/// the summary fallback. Same gating, routing and retry policy.
+pub async fn complete_with_provider(
+    app: &AppHandle,
+    provider_id: &str,
+    req: LlmRequest,
+) -> Result<LlmResponse, LlmError> {
+    let settings = crate::settings::get_settings(app);
+    let provider = settings
+        .post_process_providers
+        .iter()
+        .find(|p| p.id == provider_id)
+        .cloned()
+        .ok_or_else(|| LlmError::Provider("fallback provider not found".to_string()))?;
+    let api_key = crate::secrets::provider_api_key(app, provider_id);
+    let route =
+        resolve_route_for_provider(&settings, provider, api_key, req.purpose, req.input_chars())?;
+    let provider = build_provider(&route)?;
+    complete_with_retry(provider.as_ref(), &req).await
+}
+
 /// The meeting-summary entry point (T-067): resolve provider/model/key from
 /// settings + the OS vault, then call with retry. `api_key` is read via
 /// `secrets::provider_api_key` — it never touches settings or logs.
@@ -345,6 +391,60 @@ mod tests {
             .post_process_models
             .insert(provider_id.to_string(), model.to_string());
         settings
+    }
+
+    #[test]
+    fn fallback_routes_use_other_configured_providers() {
+        let mut settings = settings_with(cli_agent::CLAUDE_PROVIDER_ID, "");
+        settings
+            .post_process_models
+            .insert("openai".to_string(), "gpt-4o-mini".to_string());
+        settings
+            .post_process_models
+            .insert("anthropic".to_string(), "claude-haiku".to_string());
+        // Only openai has a key — anthropic without one is not "configured".
+        let routes = fallback_routes(
+            &settings,
+            |id| (id == "openai").then(|| "sk-x".to_string()),
+            LlmPurpose::Summary,
+            10,
+        );
+        let ids: Vec<&str> = routes.iter().map(|r| r.provider.id.as_str()).collect();
+        assert_eq!(ids, vec!["openai"]);
+        assert_eq!(routes[0].model, "gpt-4o-mini");
+    }
+
+    #[test]
+    fn fallback_routes_skip_the_active_provider_and_cli_agents() {
+        let mut settings = settings_with("openai", "gpt-4o-mini");
+        settings
+            .post_process_models
+            .insert("cli_agent/codex".to_string(), String::new());
+        let routes = fallback_routes(
+            &settings,
+            |_| Some("sk-x".to_string()),
+            LlmPurpose::Summary,
+            10,
+        );
+        assert!(routes
+            .iter()
+            .all(|r| r.provider.id != "openai" && !cli_agent::is_cli_agent(&r.provider.id)));
+    }
+
+    #[test]
+    fn fallback_routes_are_empty_in_offline_mode() {
+        let mut settings = settings_with(cli_agent::CLAUDE_PROVIDER_ID, "");
+        settings
+            .post_process_models
+            .insert("openai".to_string(), "gpt-4o-mini".to_string());
+        settings.offline_mode = true;
+        assert!(fallback_routes(
+            &settings,
+            |_| Some("sk-x".to_string()),
+            LlmPurpose::Summary,
+            10
+        )
+        .is_empty());
     }
 
     #[test]

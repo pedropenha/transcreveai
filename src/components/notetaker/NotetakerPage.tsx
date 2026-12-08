@@ -16,6 +16,7 @@ import { useHubNavigation } from "../shell/HubNavigation";
 import { SUMMARY_SETTINGS_TAB } from "../shell/navModel";
 import { SEARCH_DEBOUNCE_MS } from "../settings/meetings/meetingsView";
 import { AgentReminderBanner } from "./AgentReminderBanner";
+import { DetectedMeetingBlock } from "./DetectedMeetingBlock";
 import { LiveBlock } from "./LiveBlock";
 import { MeetingDetailPanel } from "./MeetingDetailPanel";
 import { MeetingRow } from "./MeetingRow";
@@ -228,6 +229,8 @@ export const NotetakerPage: React.FC = () => {
             onOpen={(id) => void openMeetingWindow(id)}
           />
         ) : null}
+
+        <DetectedMeetingBlock hasLive={live !== null} />
 
         <p className="nt-detect" data-status={detection}>
           <ShieldCheck width={14} height={14} aria-hidden="true" />

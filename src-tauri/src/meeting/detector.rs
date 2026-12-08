@@ -92,7 +92,7 @@ pub struct Detection {
     pub detection_id: String,
     /// Rule label, or the exe file stem for any-call detections.
     pub app_label: String,
-    /// Exe name as reported by the ConsentStore (`zoom.exe`, `MSTeams`).
+    /// Exe name as reported by the S1 source (`zoom.exe`, `Safari.app`).
     pub exe_name: String,
     /// Full exe path for unpackaged apps.
     pub exe_path: Option<String>,
@@ -100,7 +100,7 @@ pub struct Detection {
     pub pid: Option<u32>,
     /// The matched rule's action (`Ask` for any-call detections).
     pub action: RuleAction,
-    /// Unix-ms when the mic was acquired (ConsentStore), or the promotion
+    /// Unix-ms when the mic was acquired (S1 source), or the promotion
     /// instant when the store did not report one.
     pub started_at_ms: i64,
     /// Rule vs. FR-008-03 fallback.
@@ -265,7 +265,7 @@ pub fn wants_auto_start(action: RuleAction, global_auto_start: bool) -> bool {
 }
 
 /// Identity of a tracked candidate: same app label behind the same process.
-/// `exe`/`proc_key` are lowercased so ConsentStore case drift cannot split a
+/// `exe`/`proc_key` are lowercased so S1 case drift cannot split a
 /// key.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct CandidateKey {
@@ -400,7 +400,7 @@ pub struct Detector {
     /// `detection_id`s the user dismissed/ignored this session; they never
     /// re-fire (AC-008-07) and survive `reset` so an un-pause stays quiet.
     dismissed: HashSet<String>,
-    /// Fallback discriminator for `detection_id` when the ConsentStore did
+    /// Fallback discriminator for `detection_id` when the S1 source did
     /// not report `since_ms`.
     next_id_seq: u64,
 }
@@ -662,7 +662,7 @@ impl Detector {
 }
 
 /// Mint the promoted [`Detection`] for `tracked`; `started_at` prefers the
-/// ConsentStore's acquisition timestamp and falls back to the tick's unix-ms
+/// S1 source's acquisition timestamp and falls back to the tick's unix-ms
 /// when the store reported none — the `seq` discriminator (pre-incremented
 /// by the caller) keeps the `detection_id` unique in that case (FR-008-05).
 fn mint_detection(tracked: &Tracked, seq: u64, now_unix_ms: i64) -> Detection {

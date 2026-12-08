@@ -449,14 +449,26 @@ async cliAgentsStatus() : Promise<Result<CliAgentStatus[], CommandError>> {
     else return { status: "error", error: e  as any };
 }
 },
+async cliAgentUpdateConfig(providerId: string, config: CliAgentConfig) : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("cli_agent_update_config", { providerId, config }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * FR-012-05: persist a `cli_agent/*` provider's config (enabled flag,
  * binary path override, extra args, timeout). Only adapter-backed provider
  * ids are accepted — HTTP providers have no cli config.
+ * The toast's **Reconectar** button: sign the Claude Code CLI back in from
+ * the app (the browser opens; no terminal). Resolves once the sign-in has
+ * started — the outcome arrives as toasts, and pending meeting summaries
+ * are redone when it succeeds.
  */
-async cliAgentUpdateConfig(providerId: string, config: CliAgentConfig) : Promise<Result<null, CommandError>> {
+async cliAgentReconnectClaude() : Promise<Result<null, CommandError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("cli_agent_update_config", { providerId, config }) };
+    return { status: "ok", data: await TAURI_INVOKE("cli_agent_reconnect_claude") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2023,6 +2035,14 @@ async toastDismiss() : Promise<Result<null, CommandError>> {
     else return { status: "error", error: e  as any };
 }
 },
+async toastPendingDetection() : Promise<Result<PendingDetection | null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("toast_pending_detection") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async toastSetContentHeight(height: number) : Promise<Result<null, CommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("toast_set_content_height", { height }) };
@@ -2184,10 +2204,8 @@ async mcpConfig(clientId: string) : Promise<Result<McpConfiguration, CommandErro
 }
 },
 /**
- * Checks if the Mac is a laptop by detecting battery presence
- * 
- * This uses pmset to check for battery information.
- * Returns true if a battery is detected (laptop), false otherwise (desktop)
+ * Stub implementation for non-macOS platforms
+ * Always returns false since laptop detection is macOS-specific
  */
 async isLaptop() : Promise<Result<boolean, CommandError>> {
     try {
@@ -3265,6 +3283,23 @@ export type OverlayStyle = "none" | "minimal" | "live"
  */
 export type PaginatedHistory = { entries: HistoryEntry[]; has_more: boolean }
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v" | "external_script"
+/**
+ * A meeting detection the toast collapsed without an answer: the
+ * Notetaker screen offers it again ("Reunião detectada", FR-008-10).
+ */
+export type PendingDetection = { 
+/**
+ * Id `detector_respond` answers.
+ */
+detection_id: string; 
+/**
+ * Friendly app name ("Google Meet"); also picks the bundled logo.
+ */
+app_label: string; 
+/**
+ * Executable the meeting runs in (`chrome.exe`).
+ */
+exe: string }
 export type PermissionAccess = "allowed" | "denied" | "unknown"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; supports_structured_output?: boolean }
 /**

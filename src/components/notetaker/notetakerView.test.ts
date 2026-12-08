@@ -3,6 +3,7 @@ import type { MeetingListItem, MeetingSegment } from "@/bindings";
 import {
   applyProgress,
   countProcessing,
+  detectedMeeting,
   detectionStatus,
   formatClock,
   groupMeetingsByDay,
@@ -213,3 +214,36 @@ assert.equal(
 );
 assert.deepEqual(groupMeetingsByDay([], new Date()), []);
 console.log("notetakerView: all assertions passed");
+
+// "Reunião detectada" (FR-008-10): the toast collapsed without an answer.
+{
+  const det = {
+    detection_id: "chrome.exe:1:1000",
+    app_label: "Google Meet",
+    exe: "chrome.exe",
+    action: "ask",
+  };
+  const collapsed = { collapsed: true, detection: det, notice: null };
+  assert.deepEqual(detectedMeeting(collapsed, false), {
+    detection_id: "chrome.exe:1:1000",
+    app_label: "Google Meet",
+    exe: "chrome.exe",
+  });
+  // Toast still on screen: the user answers there.
+  assert.equal(
+    detectedMeeting({ ...collapsed, collapsed: false }, false),
+    null,
+  );
+  // Already recording (the live block shows it).
+  assert.equal(detectedMeeting(collapsed, true), null);
+  // auto_start is already recording too.
+  assert.equal(
+    detectedMeeting(
+      { ...collapsed, detection: { ...det, action: "auto_start" } },
+      false,
+    ),
+    null,
+  );
+  assert.equal(detectedMeeting({ ...collapsed, detection: null }, false), null);
+  assert.equal(detectedMeeting(null, false), null);
+}

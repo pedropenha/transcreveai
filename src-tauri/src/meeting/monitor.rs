@@ -117,7 +117,7 @@ where
             Err(e) => log::warn!("Mic usage snapshot failed: {e}"),
         }
         if let Err(e) = monitor.source_mut().wait_for_change(POLL_INTERVAL) {
-            log::debug!("ConsentStore wait failed ({e}); sleeping instead");
+            log::debug!("Mic usage wait failed ({e}); sleeping instead");
             std::thread::sleep(POLL_INTERVAL);
         }
     }

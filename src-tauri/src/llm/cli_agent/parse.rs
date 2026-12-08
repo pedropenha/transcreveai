@@ -2,8 +2,8 @@
 //! (NFR-012-03 — bounded output with truncation markers).
 
 use super::spawn::sanitize_detail;
-use super::{HeadlessOutput, MAX_STDOUT_CHARS};
-use crate::llm::types::{LlmError, LlmRequest, LlmUsage};
+use super::{CliAgentSpec, HeadlessOutput, MAX_STDOUT_CHARS};
+use crate::llm::types::{CliFailure, LlmError, LlmRequest, LlmUsage};
 use serde_json::Value;
 
 // ---------------------------------------------------------------------------
@@ -196,7 +196,13 @@ pub(crate) fn parse_claude_json(
     if let Some(result) = parsed.get("result") {
         if parsed.get("is_error").and_then(Value::as_bool) == Some(true) {
             let detail = result.as_str().unwrap_or("claude reported an error");
-            return Err(LlmError::Provider(sanitize_detail(detail)));
+            return Err(match classify_claude_text(detail) {
+                CliFailure::Other => LlmError::Provider(sanitize_detail(detail)),
+                kind => {
+                    log::warn!("cli_agent claude: {kind}: {}", sanitize_detail(detail));
+                    LlmError::Cli(kind)
+                }
+            });
         }
         let answer = result.as_str().unwrap_or_default().trim().to_string();
         if answer.is_empty() {
@@ -260,5 +266,122 @@ pub(crate) fn check_auth_claude(out: &HeadlessOutput) -> Option<String> {
     {
         Some(true) => None,
         _ => Some("the CLI is not signed in — run `claude auth login`".to_string()),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Failure classification — what the app does next depends on *why* the CLI
+// failed (reconnect the login, wait for the usage window, retry the network);
+// the CLI's own words only ever reach the redacted log.
+// ---------------------------------------------------------------------------
+
+const LOGIN_MARKERS: &[&str] = &[
+    "failed to authenticate",
+    "not logged in",
+    "please run /login",
+    "run /login",
+    "invalid api key",
+    "oauth token has expired",
+    "authentication_error",
+    "login reached its time limit",
+];
+const USAGE_MARKERS: &[&str] = &[
+    "usage limit",
+    "session limit",
+    "weekly limit",
+    "limit reached",
+    "rate_limit",
+    "rate limit",
+    "error: 429",
+    "status 429",
+    "http 429",
+    "quota exceeded",
+];
+const NETWORK_MARKERS: &[&str] = &[
+    "connection error",
+    "connection refused",
+    "econnrefused",
+    "econnreset",
+    "enotfound",
+    "getaddrinfo",
+    "fetch failed",
+    "network error",
+    "etimedout",
+];
+
+/// Classify a Claude Code error text. Login comes first: an expired login
+/// reads "…reached its time limit", which must not count as a usage limit.
+pub(crate) fn classify_claude_text(text: &str) -> CliFailure {
+    let lower = text.to_lowercase();
+    let has = |markers: &[&str]| markers.iter().any(|m| lower.contains(m));
+    if has(LOGIN_MARKERS) {
+        CliFailure::LoginRequired
+    } else if has(USAGE_MARKERS) {
+        CliFailure::UsageLimit
+    } else if has(NETWORK_MARKERS) {
+        CliFailure::Network
+    } else {
+        CliFailure::Other
+    }
+}
+
+/// Classify `claude -p --output-format json` stdout: only an
+/// `{"is_error": true, "result": "…"}` object carries a cause.
+pub(crate) fn classify_claude_failure(stdout: &[u8]) -> CliFailure {
+    let text = String::from_utf8_lossy(stdout);
+    let Ok(parsed) = serde_json::from_str::<Value>(text.trim()) else {
+        return CliFailure::Other;
+    };
+    if parsed.get("is_error").and_then(Value::as_bool) != Some(true) {
+        return CliFailure::Other;
+    }
+    parsed
+        .get("result")
+        .and_then(Value::as_str)
+        .map(classify_claude_text)
+        .unwrap_or(CliFailure::Other)
+}
+
+/// The error for a non-zero exit: typed when the adapter can tell why, else
+/// the generic "exited with code" (never the CLI's text). The redacted cause
+/// is logged so a support log still shows it.
+pub(crate) fn failure_from_exit(spec: &CliAgentSpec, out: &HeadlessOutput) -> LlmError {
+    let kind = spec
+        .classify_failure
+        .map(|classify| classify(&out.stdout))
+        .unwrap_or(CliFailure::Other);
+    if kind != CliFailure::Other {
+        log::warn!(
+            "cli_agent {}: exit {:?} classified as {kind}",
+            spec.provider_id,
+            out.exit_code
+        );
+        return LlmError::Cli(kind);
+    }
+    LlmError::Provider(format!(
+        "the '{}' CLI exited with code {:?}",
+        spec.binary, out.exit_code
+    ))
+}
+
+/// Sign-in state reported by `claude auth status` (JSON on stdout, exit 0
+/// even when logged out).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClaudeAuthState {
+    LoggedIn,
+    LoggedOut,
+    /// The probe did not answer with the expected JSON — never acted on.
+    Unknown,
+}
+
+pub(crate) fn parse_claude_auth_status(stdout: &[u8]) -> ClaudeAuthState {
+    let text = String::from_utf8_lossy(stdout);
+    match serde_json::from_str::<Value>(text.trim())
+        .ok()
+        .and_then(|v| v.get("loggedIn").and_then(Value::as_bool))
+    {
+        Some(true) => ClaudeAuthState::LoggedIn,
+        Some(false) => ClaudeAuthState::LoggedOut,
+        None => ClaudeAuthState::Unknown,
     }
 }

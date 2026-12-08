@@ -57,16 +57,16 @@ pub struct MeetingApp {
     pub label: String,
     /// Exe name that matched the rule (`zoom.exe`, `chrome.exe`).
     pub exe_name: String,
-    /// Full exe path when the ConsentStore is a `NonPackaged` entry.
+    /// Full exe path, when the S1 source knows it.
     pub exe_path: Option<String>,
     /// Pid of the window that satisfied the title pattern, when the match went
-    /// through S2 (`None` for exe-only matches — the ConsentStore does not
+    /// through S2 (`None` for exe-only matches — the S1 source does not
     /// carry pids).
     pub pid: Option<u32>,
     /// Matched rule's action; `Ignore` matches are reported so the detector
     /// can suppress "detect any call" (FR-008-03) for the same process.
     pub action: RuleAction,
-    /// Unix-ms instant the mic was acquired, per the ConsentStore.
+    /// Unix-ms instant the mic was acquired, per the S1 source.
     pub since_ms: Option<i64>,
 }
 
