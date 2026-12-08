@@ -660,7 +660,7 @@ pub async fn meeting_regenerate_summary(app: AppHandle, meeting_id: String) -> C
     let (tx, rx) = oneshot::channel();
     post_processor(&app)?.request(Job::SummaryOnly {
         meeting_id,
-        reply: tx,
+        reply: Some(tx),
     })?;
     rx.await.map_err(|_| {
         CommandError::new(

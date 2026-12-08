@@ -1094,6 +1094,9 @@
         "disabled": "Configure an AI provider key in Settings to enable meeting summaries. Transcription and your notes do not depend on it.",
         "generating": "Generating summary…",
         "error": "Summary generation failed.",
+        "awaitingTitle": "Summary pending",
+        "awaiting": "The transcript is saved. Your Claude account needs to be reconnected — the summary will be created as soon as it's back.",
+        "reconnect": "Reconnect",
         "retry": "Try again",
         "empty": "No summary yet.",
         "edit": "Edit",
@@ -1261,12 +1264,15 @@
     "neverAskFor": "Never ask for {{app}}",
     "ignoreMeeting": "Ignore this meeting",
     "dismiss": "Dismiss",
+    "autoCollapse": "Collapses in 30 s — hover to pause",
     "recording": "Recording · {{app}}",
     "meetingPending": "Meeting detected — hover to reopen the toast",
     "keepRecording": "Keep recording",
     "extend30": "Extend 30 min",
     "checkinContinue": "Continue",
     "checkinStop": "Stop",
+    "autoDismiss": "Closes on its own — hover to pause",
+    "reconnectClaude": "Reconnect",
     "retryProcessing": "Try again",
     "openSettings": "Open settings",
     "copyNotice": "Copy notice"
@@ -1555,6 +1561,13 @@
       "micAndSystem": "Mic + system audio",
       "micOnly": "Microphone only",
       "controlError": "Could not control the recording."
+    },
+    "detected": {
+      "title": "Meeting detected",
+      "now": "Now · {{app}}",
+      "start": "Start Notetaker",
+      "dismiss": "Dismiss",
+      "error": "Couldn't start the Notetaker: the meeting has already ended."
     },
     "detection": {
       "active": "Detection on: Zoom, Teams, Meet, Webex and Discord. Everything stays on this computer.",

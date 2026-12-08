@@ -317,6 +317,14 @@ pub(super) fn filter_spans(spans: &[PhantomSpan], samples: &[f32], sample_rate: 
             );
             continue;
         }
+        // O motor nem sempre abre o segmento com espaço: sem o separador, a
+        // última palavra de um gruda na primeira do seguinte ("baixarPerfeito").
+        let glued = !kept.is_empty()
+            && !kept.ends_with(char::is_whitespace)
+            && !span.text.starts_with(char::is_whitespace);
+        if glued {
+            kept.push(' ');
+        }
         kept.push_str(&span.text);
     }
     kept
@@ -325,6 +333,20 @@ pub(super) fn filter_spans(spans: &[PhantomSpan], samples: &[f32], sample_rate: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spans_without_a_leading_space_do_not_glue_words() {
+        let spans = [
+            PhantomSpan::new(0, 500, "para você poder abrir".to_string()),
+            PhantomSpan::new(500, 1_000, "Combinado.".to_string()),
+            PhantomSpan::new(1_000, 1_500, " Tá bom.".to_string()),
+        ];
+        let speech = vec![0.2_f32; 24_000];
+        assert_eq!(
+            filter_spans(&spans, &speech, 16_000),
+            "para você poder abrir Combinado. Tá bom."
+        );
+    }
 
     const SILENT: Option<f32> = Some(0.0);
     const SPEECH: Option<f32> = Some(0.2);

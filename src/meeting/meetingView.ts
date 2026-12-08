@@ -141,6 +141,7 @@ export type SummaryPhase =
   | "disabled" // no LLM key (FR-009-21) — notes/transcript unaffected
   | "generating" // `meeting://progress` or `processing` status
   | "ready" // `summary_md` has content
+  | "awaiting" // finished; the summary waits for the Claude account to be reconnected
   | "error"; // generation failed — "Tentar novamente" (FR-009-22)
 
 export interface SummaryPhaseInput {
@@ -174,6 +175,12 @@ export function resolveSummaryPhase(input: SummaryPhaseInput): SummaryPhase {
     case "ready":
       return "ready";
     case "pending":
+      // Finished with the summary still pending = the Claude login expired
+      // (the app redoes it once reconnected). A pass in flight wins.
+      if (progressActive || status === "processing") return "generating";
+      // Rows migrated with the column default may already hold a summary.
+      if (summaryMd != null && summaryMd.trim() !== "") return "ready";
+      if (status === "ready") return "awaiting";
       return "pending";
     default:
       break;

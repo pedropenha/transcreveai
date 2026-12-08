@@ -4,20 +4,22 @@ import { commands } from "@/bindings";
 import type { CommandError, Result } from "@/bindings";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BellRing, TriangleAlert, X } from "lucide-react";
+import { BellRing, TriangleAlert } from "lucide-react";
 import MeetingCard from "./MeetingCard";
+import { CountdownDismiss } from "./CountdownDismiss";
 import "./ToastOverlay.css";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 import {
-  COLLAPSE_AFTER_MS,
   CONFIRMATION_MS,
-  NOTICE_AUTO_DISMISS_MS,
+  countdownExpiry,
+  isWarningKind,
   noticeActionFor,
-  noticeBlocksCollapse,
-  noticeSelfDismisses,
+  reportedWindowHeight,
   resolveToastView,
   startsRecording,
+  toastCountdownMs,
+  toastCountdownRunning,
   toastWindowHeight,
   type DetectorAction,
   type NoticeAction,
@@ -27,24 +29,11 @@ import {
 
 /**
  * The meeting toast (F008 / T-062): always-expanded detection card.
- * Everything user-facing comes from `toast://state`; the 60 s collapse timer
- * (FR-008-10) lives here — on expiry it reports `toast_set_collapsed` and the
- * backend hides the window + lights the Flow Bar's amber dot.
+ * Everything user-facing comes from `toast://state`. The 30 s collapse
+ * (FR-008-10) is the ✕ button's countdown ring — on its end the card reports
+ * `toast_set_collapsed`, the backend hides the window, lights the Flow Bar's
+ * amber dot and the Notetaker screen offers the detection again.
  */
-
-/** Kinds that render the warning triangle rather than the bell —
- *  `toast://show.kind` is a semantic discriminator, not a style. */
-function isWarningKind(kind: string | undefined): boolean {
-  return (
-    kind === "warning" ||
-    kind === "error" ||
-    kind === "translated_dictation_error" ||
-    kind === "meeting_error" ||
-    kind === "meeting_warning" ||
-    kind === "meeting_limit" ||
-    kind === "meeting_auto_stop"
-  );
-}
 
 const TRANSLATION_ERROR_CODES = new Set([
   "translation_model_required",
@@ -57,6 +46,18 @@ const TRANSLATION_ERROR_CODES = new Set([
   "translation_insertion_unsupported",
   "translation_failed",
 ]);
+
+/** Identity of a notice for the countdown: a new key restarts the ring.
+ *  Payloads deserialize to fresh objects, so compare by content. */
+function noticeKey(notice: ToastStateEvent["notice"]): string {
+  if (notice === null) return "";
+  return [
+    notice.kind,
+    notice.message,
+    String(notice.action ?? ""),
+    notice.meeting_id ?? "",
+  ].join("|");
+}
 
 /** Run a specta command: `{ status: "error" }` (backend refusal) and a
  *  thrown error both mean "didn't run" — return false and log either. */
@@ -99,8 +100,11 @@ const ToastOverlay: React.FC = () => {
   const [hovered, setHovered] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  // Bumped when a collapse report fails: remounts the ✕ ring so the
+  // countdown runs again instead of sitting drained forever.
+  const [countdownRound, setCountdownRound] = useState(0);
 
-  const collapseTimerRef = useRef<number | undefined>(undefined);
   const confirmTimerRef = useRef<number | undefined>(undefined);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -147,36 +151,15 @@ const ToastOverlay: React.FC = () => {
     confirming: confirmingApp,
   });
 
-  // ---- Collapse timer (FR-008-10) ------------------------------------------
-  // 60 s without interaction hides the window; every pointer event on the
-  // card re-arms it. The confirmation face is exempt — it ends itself.
-  const disarmCollapse = useCallback(() => {
-    window.clearTimeout(collapseTimerRef.current);
-    collapseTimerRef.current = undefined;
+  // ---- Countdown (FR-008-10) -----------------------------------------------
+  // Every card's ✕ ring runs the clock (hover, focus and the ▾ menu pause
+  // it): the meeting card collapses to the amber dot, notices dismiss.
+  const collapseToast = useCallback(async () => {
+    const ok = await ranCommand("toast_set_collapsed", () =>
+      commands.toastSetCollapsed(true),
+    );
+    if (!ok && mountedRef.current) setCountdownRound((round) => round + 1);
   }, []);
-  const armCollapse = useCallback(() => {
-    window.clearTimeout(collapseTimerRef.current);
-    collapseTimerRef.current = window.setTimeout(() => {
-      void ranCommand("toast_set_collapsed", () =>
-        commands.toastSetCollapsed(true),
-      );
-    }, COLLAPSE_AFTER_MS);
-  }, []);
-
-  useEffect(() => {
-    // FR-009-09: the check-in stays up for its full response window —
-    // collapsing it would hide the only way to say "keep recording".
-    if (
-      view === "hidden" ||
-      view === "confirming" ||
-      noticeBlocksCollapse(state.notice)
-    ) {
-      disarmCollapse();
-      return;
-    }
-    armCollapse();
-    return disarmCollapse;
-  }, [view, state.notice, armCollapse, disarmCollapse]);
 
   // ---- toast://state --------------------------------------------------------
   useEffect(() => {
@@ -193,11 +176,23 @@ const ToastOverlay: React.FC = () => {
       // carry a new detection that invalidates a pending confirmation.
       const detectionChanged =
         payload.detection?.detection_id !== detectionRef.current?.detection_id;
+      const noticeChanged =
+        noticeKey(payload.notice) !== noticeKey(noticeRef.current);
+      if (detectionChanged || noticeChanged) {
+        // The window hid under a resting cursor (no mouseleave): a stale
+        // hover/focus would hold the next card's countdown forever.
+        setHovered(false);
+        setFocused(false);
+      }
       if (detectionChanged) {
         setConfirming(null);
         window.clearTimeout(confirmTimerRef.current);
       }
       setState(payload);
+      // Keep the refs current right away — a burst of events must compare
+      // against the latest payload, not the last committed render.
+      detectionRef.current = payload.detection;
+      noticeRef.current = payload.notice;
       if (payload.collapsed) {
         setHovered(false);
         setMenuOpen(false);
@@ -219,10 +214,9 @@ const ToastOverlay: React.FC = () => {
     return () => {
       cancelled = true;
       unlisten?.();
-      disarmCollapse();
       window.clearTimeout(confirmTimerRef.current);
     };
-  }, [disarmCollapse]);
+  }, []);
 
   // ---- Window height follows the card (no dead click zone) ------------------
   // A ResizeObserver reports the card's border-box on every layout change,
@@ -240,13 +234,14 @@ const ToastOverlay: React.FC = () => {
     let disposed = false;
     const report = () => {
       if (disposed) return;
-      // `offsetHeight` is pure layout — `getBoundingClientRect` would also
-      // report the tcard-pop scale and the transition's intermediate sizes.
-      const measured = cardRef.current?.offsetHeight;
-      const height =
-        measured && measured > 0
-          ? measured + 32
-          : toastWindowHeight(view, menuOpen);
+      // Layout sizes only — `getBoundingClientRect` would also report the
+      // tcard-pop scale and the transition's intermediate sizes.
+      // `scrollHeight` keeps rows the card would clip (the action row of a
+      // wrapped notice) inside the window.
+      const height = reportedWindowHeight(
+        cardRef.current,
+        toastWindowHeight(view, menuOpen),
+      );
       if (height <= 0) {
         // Hidden face: force the next visible report so a re-shown window
         // never inherits a stale dedupe value.
@@ -297,11 +292,10 @@ const ToastOverlay: React.FC = () => {
     // window resize. Growth reports immediately: a debounce there would
     // clip expanding content for the whole transition.
     const schedule = () => {
-      const measured = cardRef.current?.offsetHeight;
-      const height =
-        measured && measured > 0
-          ? measured + 32
-          : toastWindowHeight(view, menuOpen);
+      const height = reportedWindowHeight(
+        cardRef.current,
+        toastWindowHeight(view, menuOpen),
+      );
       if (height > lastHeightRef.current) {
         window.clearTimeout(settleTimer);
         report();
@@ -324,6 +318,29 @@ const ToastOverlay: React.FC = () => {
   const dismissToast = useCallback(() => {
     void ranCommand("toast_dismiss", () => commands.toastDismiss());
   }, []);
+
+  // The ✕ ring drained: collapse a detection (reopenable from the amber
+  // dot), dismiss a notice.
+  // Reads the refs, not `state`: `animationend` can land after a newer
+  // `toast://state` arrived but before React committed it.
+  const onCountdownEnd = useCallback(() => {
+    const expiry = countdownExpiry({
+      collapsed: false,
+      detection: detectionRef.current,
+      notice: noticeRef.current,
+    });
+    if (expiry === "collapse") {
+      void collapseToast();
+    } else if (expiry === "dismiss") {
+      dismissToast();
+    }
+  }, [collapseToast, dismissToast]);
+  const countdownRunning = toastCountdownRunning(view, {
+    hovered,
+    focused,
+    menuOpen,
+  });
+  const countdownMs = toastCountdownMs(state);
 
   // Buttons act on pointerdown AND click, deduped *per gesture*: pointerdown
   // runs the action and stamps it consumed; the paired click is suppressed.
@@ -538,34 +555,39 @@ const ToastOverlay: React.FC = () => {
     : state.notice?.message;
 
   const renderNotice = () => {
-    const expanded = view === "notice-expanded";
     const noticeAction = translatedError
       ? null
       : noticeActionFor(state.notice?.action, state.notice?.meeting_id);
-    // The countdown restarts per notice payload (keyed on kind+message);
-    // hover pauses it, the bar's own animationend dismisses. Check-in
-    // notices keep their 2-min answer window — no bar, no auto-dismiss.
-    const selfDismiss = noticeSelfDismisses(state.notice);
+    const warning = isWarningKind(state.notice?.kind);
     return (
       <div
         ref={cardRef}
-        className={`tcard tnotice ${expanded && noticeAction ? "expanded" : ""}`}
+        className={`tcard tnotice ${noticeAction ? "has-actions" : ""}`}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        onPointerMove={
-          noticeBlocksCollapse(state.notice) ? undefined : armCollapse
-        }
+        onFocus={() => setFocused(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+        }}
       >
+        {countdownMs !== null && (
+          <CountdownDismiss
+            label={t("toast.dismiss")}
+            title={t("toast.autoDismiss")}
+            durationMs={countdownMs}
+            isRunning={countdownRunning}
+            resetKey={`${noticeKey(state.notice)}:${countdownRound}`}
+            onExpire={onCountdownEnd}
+            pressProps={pressable("notice-close", dismissToast)}
+          />
+        )}
         <div className="tnotice-main">
-          {isWarningKind(state.notice?.kind) ? (
-            <TriangleAlert
-              size={16}
-              className="ticon-warn"
-              aria-hidden="true"
-            />
-          ) : (
-            <BellRing size={16} className="ticon" aria-hidden="true" />
-          )}
+          <span
+            className={`tnotice-icon ${warning ? "warn" : ""}`}
+            aria-hidden="true"
+          >
+            {warning ? <TriangleAlert size={16} /> : <BellRing size={16} />}
+          </span>
           <div
             className={`tnotice-msg ${translatedError ? "tnotice-translation" : ""}`}
           >
@@ -576,33 +598,13 @@ const ToastOverlay: React.FC = () => {
             )}
             <span className="tnotice-body">{noticeMessage}</span>
           </div>
-          {expanded && (
-            <button
-              type="button"
-              className="sx tclose"
-              aria-label={t("toast.dismiss")}
-              {...pressable("notice-close", dismissToast)}
-            >
-              <X size={10} aria-hidden="true" />
-            </button>
-          )}
         </div>
-        {expanded && noticeAction && (
-          <div className="tactions">
-            <button
-              type="button"
-              className="tprimary"
-              {...pressable(
-                "notice-action",
-                () => void runNoticeAction(noticeAction),
-              )}
-            >
-              {t(`toast.${noticeAction.labelKey}`)}
-            </button>
+        {noticeAction && (
+          <div className="tnotice-actions">
             {noticeAction.secondary && (
               <button
                 type="button"
-                className="tsecondary"
+                className="tnotice-secondary"
                 {...pressable(
                   "notice-secondary",
                   () =>
@@ -612,19 +614,17 @@ const ToastOverlay: React.FC = () => {
                 {t(`toast.${noticeAction.secondary.labelKey}`)}
               </button>
             )}
+            <button
+              type="button"
+              className="tnotice-primary"
+              {...pressable(
+                "notice-action",
+                () => void runNoticeAction(noticeAction),
+              )}
+            >
+              {t(`toast.${noticeAction.labelKey}`)}
+            </button>
           </div>
-        )}
-        {selfDismiss && (
-          <div
-            key={`${state.notice?.kind}:${state.notice?.message}`}
-            className="tnotice-life"
-            style={{
-              animationDuration: `${NOTICE_AUTO_DISMISS_MS}ms`,
-              animationPlayState: hovered ? "paused" : "running",
-            }}
-            onAnimationEnd={dismissToast}
-            aria-hidden="true"
-          />
         )}
       </div>
     );
@@ -658,7 +658,10 @@ const ToastOverlay: React.FC = () => {
           setHovered(isHovered);
           if (!isHovered) setMenuOpen(false);
         }}
-        onPointerMove={armCollapse}
+        countdownKey={`${detection?.detection_id}:${countdownRound}`}
+        countdownRunning={countdownRunning}
+        onCountdownEnd={onCountdownEnd}
+        onFocusChange={setFocused}
         onMenuKeyDown={onMenuKeyDown}
       />
     );

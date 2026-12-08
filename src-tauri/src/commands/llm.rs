@@ -12,7 +12,7 @@
 use crate::commands::{CommandError, CommandErrorCode, CommandResult};
 use crate::llm::cli_agent;
 use crate::llm::router;
-use crate::llm::types::{LlmError, LlmMessage, LlmPurpose, LlmRequest};
+use crate::llm::types::{CliFailure, LlmError, LlmMessage, LlmPurpose, LlmRequest};
 use crate::secrets;
 use crate::settings::{self, AppSettings, CliAgentConfig, PostProcessProvider};
 use serde::Serialize;
@@ -47,6 +47,10 @@ impl From<&LlmError> for LlmErrorKind {
             LlmError::Offline => Self::Offline,
             LlmError::Unsupported => Self::Unsupported,
             LlmError::Provider(_) => Self::Provider,
+            LlmError::Cli(CliFailure::LoginRequired) => Self::Auth,
+            LlmError::Cli(CliFailure::UsageLimit) => Self::RateLimited,
+            LlmError::Cli(CliFailure::Network) => Self::Network,
+            LlmError::Cli(CliFailure::Other) => Self::Provider,
         }
     }
 }
@@ -89,9 +93,16 @@ fn detail_for(error: &LlmError) -> String {
         LlmError::MissingApiKey => "No API key configured for this provider".to_string(),
         LlmError::Offline => "Offline mode is on".to_string(),
         LlmError::Unsupported => "This provider cannot be tested over HTTP".to_string(),
-        LlmError::Provider(_) => {
+        LlmError::Provider(_) | LlmError::Cli(CliFailure::Other) => {
             "The provider could not generate a response with the selected model".to_string()
         }
+        LlmError::Cli(CliFailure::LoginRequired) => {
+            "The account needs to be reconnected".to_string()
+        }
+        LlmError::Cli(CliFailure::UsageLimit) => {
+            "The subscription's usage limit was reached — try again later".to_string()
+        }
+        LlmError::Cli(CliFailure::Network) => "Could not reach the provider".to_string(),
     }
 }
 
@@ -368,6 +379,24 @@ fn normalize_cli_agent_config(
 /// FR-012-05: persist a `cli_agent/*` provider's config (enabled flag,
 /// binary path override, extra args, timeout). Only adapter-backed provider
 /// ids are accepted — HTTP providers have no cli config.
+/// The toast's **Reconectar** button: sign the Claude Code CLI back in from
+/// the app (the browser opens; no terminal). Resolves once the sign-in has
+/// started — the outcome arrives as toasts, and pending meeting summaries
+/// are redone when it succeeds.
+#[tauri::command]
+#[specta::specta]
+pub async fn cli_agent_reconnect_claude(app: AppHandle) -> CommandResult<()> {
+    crate::llm::claude_session::reconnect(&app)
+        .await
+        .map_err(|e| {
+            CommandError::logged(
+                CommandErrorCode::Provider,
+                "Could not open the Claude sign-in",
+                e,
+            )
+        })
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn cli_agent_update_config(

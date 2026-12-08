@@ -122,3 +122,162 @@ fn cap_text_truncates_with_marker() {
     assert!(capped.ends_with("[response truncated]"));
     assert!(capped.chars().count() <= MAX_STDOUT_CHARS + 30);
 }
+
+// ---------------------------------------------------------------------------
+// Failure classification (the app reconnects the login itself — the UI never
+// sees the CLI's text, only the typed kind)
+// ---------------------------------------------------------------------------
+
+fn claude_error(result: &str) -> Vec<u8> {
+    serde_json::json!({"type": "result", "is_error": true, "result": result})
+        .to_string()
+        .into_bytes()
+}
+
+#[test]
+fn classifies_an_expired_claude_login() {
+    let stdout = claude_error(
+        "Failed to authenticate: this login reached its time limit. Run /login to sign in again.",
+    );
+    assert_eq!(classify_claude_failure(&stdout), CliFailure::LoginRequired);
+}
+
+#[test]
+fn classifies_a_missing_claude_login() {
+    for text in [
+        "Not logged in · Please run /login",
+        "Invalid API key · Please run /login",
+        "OAuth token has expired. Please obtain a new token or refresh your existing token.",
+    ] {
+        assert_eq!(
+            classify_claude_failure(&claude_error(text)),
+            CliFailure::LoginRequired,
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn classifies_a_claude_usage_limit() {
+    for text in [
+        "Claude AI usage limit reached|1767225600",
+        "You've hit your session limit · resets 5pm",
+        "API Error: 429 rate_limit_error",
+    ] {
+        assert_eq!(
+            classify_claude_failure(&claude_error(text)),
+            CliFailure::UsageLimit,
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn classifies_a_claude_network_failure() {
+    for text in [
+        "API Error: Connection error.",
+        "getaddrinfo ENOTFOUND api.anthropic.com",
+        "fetch failed",
+    ] {
+        assert_eq!(
+            classify_claude_failure(&claude_error(text)),
+            CliFailure::Network,
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn unknown_or_unparseable_claude_failures_are_other() {
+    assert_eq!(
+        classify_claude_failure(&claude_error("hit a limit")),
+        CliFailure::Other
+    );
+    // Bare numbers or the word "network" in a model answer are not causes.
+    assert_eq!(
+        classify_claude_failure(&claude_error("Invoice 4290 for the network team")),
+        CliFailure::Other
+    );
+    assert_eq!(classify_claude_failure(b"not json"), CliFailure::Other);
+    assert_eq!(classify_claude_failure(b""), CliFailure::Other);
+    // A successful result is not a failure kind either.
+    let ok = br#"{"type":"result","is_error":false,"result":"Failed to authenticate"}"#;
+    assert_eq!(classify_claude_failure(ok), CliFailure::Other);
+}
+
+#[test]
+fn claude_json_is_error_with_expired_login_is_typed() {
+    let stdout = claude_error("Failed to authenticate: this login reached its time limit");
+    assert!(matches!(
+        parse_claude_json(&stdout, false),
+        Err(LlmError::Cli(CliFailure::LoginRequired))
+    ));
+}
+
+#[test]
+fn nonzero_exit_with_expired_login_is_typed() {
+    let out = HeadlessOutput {
+        stdout: claude_error("Failed to authenticate: this login reached its time limit"),
+        stdout_truncated: false,
+        stderr: Vec::new(),
+        exit_code: Some(1),
+        latency_ms: 10,
+    };
+    assert!(matches!(
+        failure_from_exit(adapter_for("cli_agent/claude").unwrap(), &out),
+        LlmError::Cli(CliFailure::LoginRequired)
+    ));
+}
+
+#[test]
+fn nonzero_exit_without_a_known_cause_keeps_the_generic_error() {
+    let out = HeadlessOutput {
+        stdout: Vec::new(),
+        stdout_truncated: false,
+        stderr: b"boom".to_vec(),
+        exit_code: Some(1),
+        latency_ms: 10,
+    };
+    match failure_from_exit(adapter_for("cli_agent/claude").unwrap(), &out) {
+        LlmError::Provider(msg) => assert!(msg.contains("exited with code")),
+        other => panic!("expected Provider, got {other:?}"),
+    }
+    // Adapters without a classifier (codex) never guess.
+    let codex = adapter_for("cli_agent/codex").unwrap();
+    let out = HeadlessOutput {
+        stdout: claude_error("Failed to authenticate"),
+        ..out
+    };
+    assert!(matches!(
+        failure_from_exit(codex, &out),
+        LlmError::Provider(_)
+    ));
+}
+
+#[test]
+fn cli_network_failures_are_transient_but_login_is_not() {
+    assert!(LlmError::Cli(CliFailure::Network).is_transient());
+    assert!(!LlmError::Cli(CliFailure::LoginRequired).is_transient());
+    assert!(!LlmError::Cli(CliFailure::UsageLimit).is_transient());
+    assert!(!LlmError::Cli(CliFailure::Other).is_transient());
+}
+
+#[test]
+fn parses_claude_auth_status() {
+    let logged_in =
+        br#"{"loggedIn":true,"authMethod":"claude.ai","loginExpiresAt":"2026-12-31T00:00:00Z"}"#;
+    let logged_out = br#"{"loggedIn":false,"authMethod":"none","loginExpiresAt":null}"#;
+    assert_eq!(
+        parse_claude_auth_status(logged_in),
+        ClaudeAuthState::LoggedIn
+    );
+    assert_eq!(
+        parse_claude_auth_status(logged_out),
+        ClaudeAuthState::LoggedOut
+    );
+    assert_eq!(
+        parse_claude_auth_status(b"garbage"),
+        ClaudeAuthState::Unknown
+    );
+    assert_eq!(parse_claude_auth_status(b"{}"), ClaudeAuthState::Unknown);
+}

@@ -471,7 +471,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // already present as the idle slit, before any session.
     overlay::apply_flowbar_presence(app_handle);
 
-    // F008/T-060: watch the microphone ConsentStore + window titles and log
+    // F008/T-060/T-119: watch mic capture sessions + window titles and log
     // meeting-app detections. T-061 builds the detector state machine
     // (debounce, title memory, `detector://meeting` events) on top of it.
     meeting::start(app_handle);
@@ -568,6 +568,11 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // `meeting://process-requested`, transcribes pending blocks, summarizes
     // (map-reduce past the context budget) and suggests a title.
     meeting::postprocess::init(app_handle);
+
+    // The app keeps the Claude Code sign-in usable for summaries by itself:
+    // checks at start-up / meeting start / periodically, and reconnects it
+    // from the toast's "Reconectar" button (no terminal).
+    llm::claude_session::init(app_handle);
 
     // F008/T-062: the non-activatable meeting toast — hidden window created
     // up front (WebView2 cold start is too slow to launch per detection),
@@ -871,7 +876,11 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             }
         }
         let t = Instant::now();
-        match tm.transcribe(samples.clone()) {
+        let run = match args.language.as_deref() {
+            Some(language) => tm.transcribe_in_language(samples.clone(), language),
+            None => tm.transcribe(samples.clone()),
+        };
+        match run {
             Ok(out) => text = out,
             Err(e) => {
                 eprintln!("error: transcribe failed: {}", e);
@@ -899,6 +908,10 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
                 "transcribe_ms": times_ms,
                 "best_ms": best_ms,
                 "rtf": rtf,
+                "language": args.language,
+                // Text-based language ID (strict confidence gate; `null` when
+                // unsure) — lets comparisons count output in the wrong language.
+                "output_language": crate::audio_toolkit::detect_output_language(&text, &[]),
                 "text": text,
             })
         );
@@ -971,6 +984,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::llm::llm_summary_status,
             commands::llm::cli_agents_status,
             commands::llm::cli_agent_update_config,
+            commands::llm::cli_agent_reconnect_claude,
             shortcut::change_post_process_model_setting,
             shortcut::set_post_process_provider,
             shortcut::fetch_post_process_models,
@@ -1126,6 +1140,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::toast::toast_set_collapsed,
             commands::toast::toast_reopen,
             commands::toast::toast_dismiss,
+            commands::toast::toast_pending_detection,
             commands::toast::toast_set_content_height,
             commands::connectors::connector_list_connections,
             commands::connectors::connector_save_connection,
@@ -1596,6 +1611,8 @@ pub fn run(cli_args: CliArgs) {
         }
         // Teardown transcribe.cpp before exit
         tauri::RunEvent::Exit => {
+            // A Claude sign-in still waiting on the browser must not outlive us.
+            llm::claude_session::shutdown(app);
             if let Some(tm) = app.try_state::<Arc<TranscriptionManager>>() {
                 let _ = tm.unload_model();
             }

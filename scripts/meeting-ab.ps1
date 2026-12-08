@@ -61,6 +61,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\TextMetrics.ps1')
 
 if (-not (Test-Path $Manifest)) { throw "manifest not found: $Manifest" }
 if (-not (Test-Path $Exe)) { throw "app binary not found: $Exe" }
@@ -154,22 +155,8 @@ foreach ($model in $Models) {
                 -Status "$shortModel / $variant / $(Split-Path -Leaf $cut.file)" `
                 -PercentComplete ([math]::Min(100, (100.0 * $done / [math]::Max(1, $total))))
 
-            $raw = & $Exe --transcribe-file $cut.file --model $model --json
-            if ($LASTEXITCODE -ne 0) {
-                Write-Warning "transcribe failed (exit $LASTEXITCODE): $($cut.file)"
-                continue
-            }
-            # `--transcribe-file --json` prints ONE compact object on its own
-            # line; require both braces so a log line that merely opens with
-            # '{' cannot be mistaken for the result.
-            $jsonLine = ($raw | Where-Object {
-                    $t = $_.Trim(); $t.StartsWith('{') -and $t.EndsWith('}')
-                } | Select-Object -Last 1)
-            if (-not $jsonLine) {
-                Write-Warning "no JSON from: $($cut.file)"
-                continue
-            }
-            $parsed = $jsonLine | ConvertFrom-Json
+            $parsed = Invoke-HeadlessTranscribe -Exe $Exe -File $cut.file -Model $model
+            if (-not $parsed) { continue }
 
             $results[$key] = [pscustomobject]@{
                 model      = $model
@@ -195,45 +182,6 @@ Save-Results -Results $results -Path $resultsPath
 Write-Host "results -> $resultsPath" -ForegroundColor Green
 
 # --------------------------------------------------------------- metrics ----
-
-function Get-Words {
-    param([string]$Text)
-    if (-not $Text) { return @() }
-    $clean = $Text.ToLowerInvariant()
-    # Keep letters (incl. accented), digits and spaces; punctuation is noise
-    # for a word-level comparison.
-    $clean = [regex]::Replace($clean, "[^\p{L}\p{Nd}\s]", ' ')
-    return @([regex]::Split($clean.Trim(), '\s+') | Where-Object { $_ -ne '' })
-}
-
-# Word-level edit distance. Cuts are <= 30 s (~100 words), so the full DP is
-# cheap; `full` cuts are excluded from pairwise comparison by the caller.
-function Get-WordDistance {
-    param([string[]]$A, [string[]]$B)
-    $n = $A.Count
-    $m = $B.Count
-    if ($n -eq 0) { return $m }
-    if ($m -eq 0) { return $n }
-    $prev = New-Object 'int[]' ($m + 1)
-    $cur = New-Object 'int[]' ($m + 1)
-    for ($j = 0; $j -le $m; $j++) { $prev[$j] = $j }
-    for ($i = 1; $i -le $n; $i++) {
-        $cur[0] = $i
-        for ($j = 1; $j -le $m; $j++) {
-            $cost = 1
-            if ($A[$i - 1] -eq $B[$j - 1]) { $cost = 0 }
-            $del = $prev[$j] + 1
-            $ins = $cur[$j - 1] + 1
-            $sub = $prev[$j - 1] + $cost
-            $best = $del
-            if ($ins -lt $best) { $best = $ins }
-            if ($sub -lt $best) { $best = $sub }
-            $cur[$j] = $best
-        }
-        [array]::Copy($cur, $prev, $m + 1)
-    }
-    return $prev[$m]
-}
 
 $rows = $results.Values
 
@@ -308,20 +256,6 @@ foreach ($model in $Models) {
 }
 
 # ---------------------------------------------------------------- report ----
-
-function Format-MarkdownTable {
-    param([object[]]$Rows, [string[]]$Columns)
-    if (-not $Rows -or $Rows.Count -eq 0) { return "_(sem dados)_`n" }
-    $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine('| ' + ($Columns -join ' | ') + ' |')
-    [void]$sb.AppendLine('|' + (($Columns | ForEach-Object { '---' }) -join '|') + '|')
-    foreach ($r in $Rows) {
-        $cells = foreach ($c in $Columns) { [string]$r.$c }
-        [void]$sb.AppendLine('| ' + ($cells -join ' | ') + ' |')
-    }
-    [void]$sb.AppendLine()
-    return $sb.ToString()
-}
 
 function Join-Text {
     param([object[]]$Rows)

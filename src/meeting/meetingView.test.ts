@@ -161,6 +161,50 @@ assert.equal(
   "ready",
 );
 
+// "Resumo pendente": the meeting finished (transcript saved) but the summary
+// waits for the Claude account to be reconnected — not an error.
+assert.equal(
+  resolveSummaryPhase({ ...base, status: "ready", summaryStatus: "pending" }),
+  "awaiting",
+);
+// A row migrated with the column default but holding a summary is ready.
+assert.equal(
+  resolveSummaryPhase({
+    ...base,
+    status: "ready",
+    summaryStatus: "pending",
+    summaryMd: "# Resumo",
+  }),
+  "ready",
+);
+// The regeneration in flight still shows the spinner.
+assert.equal(
+  resolveSummaryPhase({
+    ...base,
+    status: "ready",
+    summaryStatus: "pending",
+    progressActive: true,
+  }),
+  "generating",
+);
+// While recording, "pending" keeps meaning "starts when the meeting stops".
+assert.equal(
+  resolveSummaryPhase({
+    ...base,
+    status: "recording",
+    summaryStatus: "pending",
+  }),
+  "pending",
+);
+assert.equal(
+  resolveSummaryPhase({
+    ...base,
+    status: "processing",
+    summaryStatus: "pending",
+  }),
+  "generating",
+);
+
 // --- Progress step ------------------------------------------------------------
 assert.equal(normalizeProgressStep("transcribe"), "transcribe");
 assert.equal(normalizeProgressStep("  summarize "), "summarize");

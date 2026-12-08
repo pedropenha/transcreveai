@@ -91,6 +91,37 @@ pub struct ToastStatePayload {
     pub notice: Option<ToastNotice>,
 }
 
+/// A meeting detection the toast collapsed without an answer: the
+/// Notetaker screen offers it again ("Reunião detectada", FR-008-10).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct PendingDetection {
+    /// Id `detector_respond` answers.
+    pub detection_id: String,
+    /// Friendly app name ("Google Meet"); also picks the bundled logo.
+    pub app_label: String,
+    /// Executable the meeting runs in (`chrome.exe`).
+    pub exe: String,
+}
+
+/// The detection the user still has to answer after the toast collapsed —
+/// after its 30 s countdown, or straight away when DND/fullscreen suppressed
+/// the toast (the Notetaker is then the only place offering it besides the
+/// amber dot). `auto_start` detections are already recording: never pending.
+pub(crate) fn pending_detection(state: &ToastState) -> Option<PendingDetection> {
+    if !state.collapsed {
+        return None;
+    }
+    let detection = state.detection.as_ref()?;
+    if detection.action.as_deref() == Some("auto_start") {
+        return None;
+    }
+    Some(PendingDetection {
+        detection_id: detection.detection_id.clone(),
+        app_label: detection.app_label.clone(),
+        exe: detection.exe.clone(),
+    })
+}
+
 /// Lenient parse of `detector://meeting` — T-061 owns the emitter; unknown
 /// fields are ignored and missing ones defaulted (contracts.md §5 plus the
 /// task-brief `action` field).
@@ -595,7 +626,7 @@ fn handle_show_event(app: &AppHandle, payload: &str) {
 // Commands (invoked via `commands::toast::*`; wired in lib.rs)
 // ---------------------------------------------------------------------------
 
-/// `toast_set_collapsed` — the webview's 60 s idle timer (FR-008-10): hide
+/// `toast_set_collapsed` — the webview's 30 s countdown (FR-008-10): hide
 /// the window, keep the detection, broadcast `collapsed` so the Flow Bar
 /// shows the amber reopen dot.
 pub fn set_collapsed(app: &AppHandle, collapsed: bool) {
@@ -617,6 +648,12 @@ pub fn set_collapsed(app: &AppHandle, collapsed: bool) {
     if has_content {
         hide_toast_window(app);
     }
+}
+
+/// `toast_pending_detection` — read by the main window on mount; later
+/// changes arrive through `toast://state`.
+pub fn current_pending_detection(app: &AppHandle) -> Option<PendingDetection> {
+    lock_state(app).and_then(|state| pending_detection(&state))
 }
 
 /// `toast_reopen` — hover on the Flow Bar's amber dot (FR-008-10). Explicit

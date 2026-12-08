@@ -81,14 +81,81 @@ export function resolveToastView(input: ToastViewInput): ToastView {
     : "notice";
 }
 
-/** FR-008-10: collapse the toast after this much no-interaction time. */
-export const COLLAPSE_AFTER_MS = 60_000;
+/** FR-008-10: the meeting card collapses after this long; the ✕ shows the
+ *  remaining time as a ring, and hover or the open ▾ menu pause it. */
+export const COLLAPSE_AFTER_MS = 30_000;
+/** Generic notices are dismissed when their ✕ ring drains (default). */
+export const NOTICE_AUTO_DISMISS_MS = 30_000;
+/** FR-009-09: the silence check-in keeps its whole 2-minute answer window. */
+export const CHECKIN_COUNTDOWN_MS = 120_000;
+
+/** What holds the ✕ countdown: pointer over the card, keyboard focus inside
+ *  it, or the ▾ menu open (WCAG 2.2.1 — the user can stop the time limit). */
+export interface CountdownHolds {
+  hovered: boolean;
+  focused: boolean;
+  menuOpen: boolean;
+}
+
+/** Views that show a card with the ✕ countdown ring. */
+const COUNTDOWN_VIEWS: ReadonlySet<ToastView> = new Set([
+  "expanded",
+  "notice",
+  "notice-expanded",
+]);
+
+/** Whether the ✕ countdown ring of the visible toast is ticking — every
+ *  toast face but the 3 s confirmation carries one. */
+export function toastCountdownRunning(
+  view: ToastView,
+  holds: CountdownHolds,
+): boolean {
+  return (
+    COUNTDOWN_VIEWS.has(view) &&
+    !holds.hovered &&
+    !holds.focused &&
+    !holds.menuOpen
+  );
+}
+
+/** Ring duration for what is on screen: the detection card collapses after
+ *  30 s, the check-in waits 2 min, every other notice 30 s. `null` = no card. */
+export function toastCountdownMs(state: ToastStateEvent): number | null {
+  if (state.detection !== null) return COLLAPSE_AFTER_MS;
+  if (state.notice === null) return null;
+  return state.notice.action === "checkin"
+    ? CHECKIN_COUNTDOWN_MS
+    : NOTICE_AUTO_DISMISS_MS;
+}
+
+/** What a drained ring does: a detection collapses to the Flow Bar's amber
+ *  dot (it can be reopened); a notice is dismissed. */
+export function countdownExpiry(
+  state: ToastStateEvent,
+): "collapse" | "dismiss" | null {
+  if (state.detection !== null) return "collapse";
+  return state.notice !== null ? "dismiss" : null;
+}
+
+/** `toast://show.kind` values that render the amber alert icon rather than
+ *  the bell — the kind is a semantic discriminator, not a style. */
+const WARNING_KINDS: ReadonlySet<string> = new Set([
+  "warning",
+  "error",
+  "translated_dictation_error",
+  "meeting_error",
+  "meeting_warning",
+  "meeting_limit",
+  "meeting_auto_stop",
+  "meeting_summary_pending",
+  "claude_reconnect",
+]);
+
+export function isWarningKind(kind: string | undefined): boolean {
+  return kind !== undefined && WARNING_KINDS.has(kind);
+}
 /** FR-008-09: how long the "Gravando · <App>" confirmation stays up. */
 export const CONFIRMATION_MS = 3_000;
-/** Generic notices self-dismiss after this long (hover pauses the clock);
- *  `noticeBlocksCollapse` kinds (the 2-min check-in) are exempt. The card
- *  shows the remaining time as a shrinking bar. */
-export const NOTICE_AUTO_DISMISS_MS = 30_000;
 
 /** Actions sent to `detector_respond` (T-061 owns the command; camelCase
  *  args per the tauri-specta convention — `detectionId`). */
@@ -192,6 +259,12 @@ const NOTICE_ACTIONS: Readonly<Record<string, NoticeAction>> = {
     labelKey: "copyNotice",
     copiesTextToClipboard: true,
   },
+  // The Claude Code login expired: the app runs the sign-in itself (the
+  // browser opens) and redoes pending summaries once it is back.
+  reconnect_claude: {
+    command: "cli_agent_reconnect_claude",
+    labelKey: "reconnectClaude",
+  },
 };
 
 export function noticeActionFor(
@@ -202,19 +275,6 @@ export function noticeActionFor(
   const noticeAction = NOTICE_ACTIONS[action] ?? null;
   if (noticeAction?.needsMeetingId && !meetingId) return null;
   return noticeAction;
-}
-
-/** FR-009-09: the silence check-in must stay on screen for its whole
- *  2-minute response window — the 60 s collapse timer (FR-008-10) does
- *  not apply to notices that await an answer. */
-export function noticeBlocksCollapse(notice: ToastNotice | null): boolean {
-  return notice?.action === "checkin";
-}
-
-/** Whether a live notice gets the 30 s countdown bar + auto-dismiss —
- *  everything except kinds that await an answer (check-in's 2-min window). */
-export function noticeSelfDismisses(notice: ToastNotice | null): boolean {
-  return notice !== null && !noticeBlocksCollapse(notice);
 }
 
 export interface ToastMenuItem {
@@ -233,11 +293,28 @@ export function meetingMenuItems(): ToastMenuItem[] {
   ];
 }
 
+/** Vertical padding of the toast stage around the card (16 px each side). */
+export const STAGE_PADDING_PX = 32;
+/** Notice layout on the 4 px grid — mirrors `.tnotice*` in ToastOverlay.css. */
+const NOTICE_PAD_PX = 16;
+const NOTICE_ICON_PX = 32;
+const NOTICE_LINE_PX = 18;
+const NOTICE_MAX_LINES = 4;
+const NOTICE_ACTIONS_PX = 12 + 36; // gap + button row
+
+/** Notice card height (CSS px) for a message wrapped over `lines` lines
+ *  (clamped to 1..4, the CSS line clamp). The action row is part of the card:
+ *  its height always counts, whatever the message length. */
+export function noticeCardHeight(lines: number, hasActions: boolean): number {
+  const clamped = Math.min(Math.max(Math.round(lines), 1), NOTICE_MAX_LINES);
+  const body = Math.max(NOTICE_ICON_PX, clamped * NOTICE_LINE_PX);
+  return NOTICE_PAD_PX * 2 + body + (hasActions ? NOTICE_ACTIONS_PX : 0);
+}
+
 /**
- * Window height per view in CSS px, including the 16 px stage padding top
- * and bottom. Pre-mount fallback only — once the card renders, the webview
- * reports its measured height instead (a wrapped notice message can grow
- * past the static values). Reported to the backend via
+ * Window height per view in CSS px, including the stage padding. Pre-mount
+ * fallback only — once the card renders, the webview reports its measured
+ * height instead (see `reportedWindowHeight`). Reported to the backend via
  * `toast_set_content_height` so the native window is only ever as tall as
  * the card (no click-through dead zone, and expansion grows upward from
  * the anchored bottom edge).
@@ -247,11 +324,30 @@ export function toastWindowHeight(view: ToastView, menuOpen: boolean): number {
     case "hidden":
       return 0;
     case "confirming":
-    case "notice":
       return 88; // 56 card + 32 stage padding
+    case "notice":
+      return noticeCardHeight(1, false) + STAGE_PADDING_PX;
     case "notice-expanded":
-      return 136; // 104 card + 32 padding (notices have no menu)
+      return noticeCardHeight(1, true) + STAGE_PADDING_PX;
     case "expanded":
       return menuOpen ? 272 : 104; // 72 card (+168 menu) + 32 padding
   }
+}
+
+/** The card's layout box as measured by the webview. */
+export interface CardMeasure {
+  offsetHeight: number;
+  scrollHeight: number;
+}
+
+/** Height to report for the native window: the card's full content —
+ *  `scrollHeight` also covers rows the card's `overflow: hidden` would clip
+ *  (the cut "Tentar novamente" button) — plus the stage padding. Falls back
+ *  to the per-view estimate before the card has a size. */
+export function reportedWindowHeight(
+  card: CardMeasure | null,
+  fallback: number,
+): number {
+  const measured = card ? Math.max(card.offsetHeight, card.scrollHeight) : 0;
+  return measured > 0 ? Math.ceil(measured) + STAGE_PADDING_PX : fallback;
 }

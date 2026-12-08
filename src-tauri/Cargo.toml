@@ -1,6 +1,6 @@
 [package]
 name = "transcreve-ai"
-version = "1.0.5-beta.1"
+version = "1.0.5-beta.2"
 description = "Transcreve.ai"
 authors = ["Creator4all", "CJ Pais"]
 edition = "2021"
@@ -141,6 +141,7 @@ windows = { version = "0.61.3", features = [
   "Win32_Media_Audio_Endpoints",
   "Win32_Storage_FileSystem",
   "Win32_System_Com_StructuredStorage",
+  "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_DataExchange",
   "Win32_System_LibraryLoader",
   "Win32_System_Ole",

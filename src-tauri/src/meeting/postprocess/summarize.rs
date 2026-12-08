@@ -27,7 +27,7 @@ use crate::db::notes::{NoteRepository, SqliteNoteRepository};
 use crate::db::summary_templates::{
     SqliteSummaryTemplateRepository, SummaryTemplateRepository, BUILTIN_DEFAULT_TEMPLATE_ID,
 };
-use crate::llm::types::{LlmError, LlmMessage, LlmPurpose, LlmRequest};
+use crate::llm::types::{CliFailure, LlmError, LlmMessage, LlmPurpose, LlmRequest};
 use crate::settings::get_settings;
 
 use super::prompt::{
@@ -90,17 +90,28 @@ impl Worker {
         }
         let template_prompt = self.resolve_template_prompt(meeting);
 
-        let result = if transcript.chars().count() <= CONTEXT_BUDGET_CHARS {
-            self.llm_call(
-                LlmPurpose::Summary,
-                &summary_system_prompt(&template_prompt),
-                &summary_user_prompt(&notes, &transcript),
-                4_096,
-                Duration::from_secs(300),
-            )
-        } else {
-            self.map_reduce_summary(&meeting.id, &template_prompt, &notes, &segments)
-        };
+        let mut result = self.generate_summary(
+            &meeting.id,
+            &template_prompt,
+            &notes,
+            &transcript,
+            &segments,
+        );
+        if result.as_ref().is_err_and(needs_reconnect) {
+            // The Claude login expired: another configured provider stands in
+            // when there is one; otherwise the summary waits for the reconnect.
+            result = self.summarize_with_fallback(
+                &meeting.id,
+                &template_prompt,
+                &notes,
+                &transcript,
+                &segments,
+            );
+            if result.as_ref().is_err_and(needs_reconnect) {
+                self.persist_summary(&meeting.id, None, "pending");
+                return SummaryOutcome::AwaitingReconnect;
+            }
+        }
 
         match result {
             Ok(text) => {
@@ -131,6 +142,64 @@ impl Worker {
                 ))
             }
         }
+    }
+
+    /// One summary attempt with whichever provider is current
+    /// (`llm_override` or the active one): a single call within the context
+    /// budget, map-reduce past it.
+    fn generate_summary(
+        &mut self,
+        meeting_id: &str,
+        template_prompt: &str,
+        notes: &str,
+        transcript: &str,
+        segments: &[MeetingSegment],
+    ) -> Result<String, LlmError> {
+        if transcript.chars().count() <= CONTEXT_BUDGET_CHARS {
+            self.llm_call(
+                LlmPurpose::Summary,
+                &summary_system_prompt(template_prompt),
+                &summary_user_prompt(notes, transcript),
+                4_096,
+                Duration::from_secs(300),
+            )
+        } else {
+            self.map_reduce_summary(meeting_id, template_prompt, notes, segments)
+        }
+    }
+
+    /// Retry the summary on each other configured provider in turn. The one
+    /// that answers stays as `llm_override` for the title step. All failing
+    /// keeps the login error, so the caller leaves the summary pending.
+    fn summarize_with_fallback(
+        &mut self,
+        meeting_id: &str,
+        template_prompt: &str,
+        notes: &str,
+        transcript: &str,
+        segments: &[MeetingSegment],
+    ) -> Result<String, LlmError> {
+        let settings = get_settings(&self.app);
+        let app = self.app.clone();
+        let fallbacks: Vec<String> = crate::llm::router::fallback_routes(
+            &settings,
+            |id| crate::secrets::provider_api_key(&app, id),
+            LlmPurpose::Summary,
+            transcript.chars().count(),
+        )
+        .into_iter()
+        .map(|route| route.provider.id)
+        .collect();
+        for provider_id in fallbacks {
+            log::info!("Meeting {meeting_id}: summary falls back to '{provider_id}'");
+            self.llm_override = Some(provider_id.clone());
+            match self.generate_summary(meeting_id, template_prompt, notes, transcript, segments) {
+                Ok(text) => return Ok(text),
+                Err(e) => log::warn!("Meeting {meeting_id}: fallback '{provider_id}' failed: {e}"),
+            }
+        }
+        self.llm_override = None;
+        Err(LlmError::Cli(CliFailure::LoginRequired))
     }
 
     /// FR-009-18: transcripts past the context budget are summarized in
@@ -203,6 +272,7 @@ impl Worker {
         timeout: Duration,
     ) -> Result<String, LlmError> {
         let app = self.app.clone();
+        let provider_override = self.llm_override.clone();
         let request = LlmRequest {
             system: system.to_string(),
             messages: vec![LlmMessage::user(user)],
@@ -212,7 +282,10 @@ impl Worker {
             purpose,
         };
         tauri::async_runtime::block_on(async move {
-            crate::llm::router::complete_for_purpose(&app, request).await
+            match provider_override {
+                Some(id) => crate::llm::router::complete_with_provider(&app, &id, request).await,
+                None => crate::llm::router::complete_for_purpose(&app, request).await,
+            }
         })
         .map(|response| response.text)
     }
@@ -305,6 +378,12 @@ impl Worker {
     }
 }
 
+/// The summary failed only because the Claude Code login expired — the app
+/// reconnects it and redoes the summary, so this is not a meeting error.
+pub(crate) fn needs_reconnect(error: &LlmError) -> bool {
+    matches!(error, LlmError::Cli(CliFailure::LoginRequired))
+}
+
 /// Map an LLM failure to a command code.
 pub(crate) fn llm_error_code(error: &LlmError) -> CommandErrorCode {
     match error {
@@ -316,6 +395,15 @@ pub(crate) fn llm_error_code(error: &LlmError) -> CommandErrorCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_expired_cli_login_waits_for_reconnect() {
+        assert!(needs_reconnect(&LlmError::Cli(CliFailure::LoginRequired)));
+        assert!(!needs_reconnect(&LlmError::Cli(CliFailure::UsageLimit)));
+        assert!(!needs_reconnect(&LlmError::Cli(CliFailure::Network)));
+        assert!(!needs_reconnect(&LlmError::Auth));
+        assert!(!needs_reconnect(&LlmError::Timeout));
+    }
 
     #[test]
     fn llm_errors_map_to_stable_codes() {

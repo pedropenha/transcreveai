@@ -47,6 +47,7 @@ fn test_adapter(binary: &'static str, parse: ParseOutput) -> CliAgentSpec {
         build_argv: |_, _| vec![],
         parse_output: parse,
         check_auth: None,
+        classify_failure: None,
     }
 }
 

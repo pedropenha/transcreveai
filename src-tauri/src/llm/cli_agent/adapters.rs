@@ -2,7 +2,8 @@
 //! the flag rationale per CLI.
 
 use super::parse::{
-    check_auth_claude, check_auth_exit_code, parse_claude_json, parse_codex_jsonl, parse_plain_text,
+    check_auth_claude, check_auth_exit_code, classify_claude_failure, parse_claude_json,
+    parse_codex_jsonl, parse_plain_text,
 };
 use super::CliAgentSpec;
 
@@ -113,6 +114,7 @@ pub const ADAPTERS: &[CliAgentSpec] = &[
         build_argv: codex_argv,
         parse_output: parse_codex_jsonl,
         check_auth: Some(check_auth_exit_code),
+        classify_failure: None,
     },
     CliAgentSpec {
         provider_id: "cli_agent/claude",
@@ -137,6 +139,7 @@ pub const ADAPTERS: &[CliAgentSpec] = &[
         build_argv: claude_argv,
         parse_output: parse_claude_json,
         check_auth: Some(check_auth_claude),
+        classify_failure: Some(classify_claude_failure),
     },
     CliAgentSpec {
         provider_id: "cli_agent/cursor_agent",
@@ -153,6 +156,7 @@ pub const ADAPTERS: &[CliAgentSpec] = &[
         build_argv: cursor_agent_argv,
         parse_output: parse_plain_text,
         check_auth: None,
+        classify_failure: None,
     },
     CliAgentSpec {
         provider_id: "cli_agent/devin",
@@ -168,6 +172,7 @@ pub const ADAPTERS: &[CliAgentSpec] = &[
         build_argv: devin_argv,
         parse_output: parse_plain_text,
         check_auth: None,
+        classify_failure: None,
     },
 ];
 

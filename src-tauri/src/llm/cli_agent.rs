@@ -68,7 +68,7 @@
 //! binary resolution plus headless execution.
 
 use super::provider::LlmProvider;
-use super::types::{LlmError, LlmPurpose, LlmRequest, LlmResponse, LlmUsage};
+use super::types::{CliFailure, LlmError, LlmPurpose, LlmRequest, LlmResponse, LlmUsage};
 use crate::settings::CliAgentConfig;
 use crate::stt::types::{HealthReport, ProviderId};
 use std::time::Duration;
@@ -81,9 +81,11 @@ mod tests;
 mod validate;
 
 pub use adapters::{adapter_for, is_cli_agent, ADAPTERS};
-use parse::flatten_prompt;
+use parse::parse_claude_auth_status;
+pub use parse::ClaudeAuthState;
+use parse::{failure_from_exit, flatten_prompt};
 pub(crate) use spawn::resolve_binary;
-use spawn::{run_headless, sanitize_detail};
+use spawn::{run_headless, sanitize_detail, spawn_login, ChildTreeGuard};
 pub(crate) use validate::validate_config;
 use validate::{is_valid_model, validate_extra_args};
 
@@ -118,6 +120,8 @@ type ParseOutput = fn(stdout: &[u8], truncated: bool) -> Result<(String, LlmUsag
 /// `Ok(exit_code, stdout)` → `Err(detail)` when the session is unusable
 /// (not logged in / misconfigured). `detail` is user-facing and sanitized.
 type CheckAuth = fn(&HeadlessOutput) -> Option<String>;
+/// Failed run's stdout → why it failed.
+type ClassifyFailure = fn(stdout: &[u8]) -> CliFailure;
 
 /// Per-tool adapter: everything `CliAgentProvider` needs to turn an
 /// `LlmRequest` into a headless CLI call (FR-012-01). Extendable — add an
@@ -152,6 +156,9 @@ pub struct CliAgentSpec {
     build_argv: BuildArgv,
     parse_output: ParseOutput,
     check_auth: Option<CheckAuth>,
+    /// Classifies a failed run's stdout (login / usage / network) — `None`
+    /// keeps the generic "exited with code" error.
+    classify_failure: Option<ClassifyFailure>,
 }
 
 /// Bounded stdout/stderr plus the exit status of a headless run.
@@ -269,10 +276,7 @@ impl LlmProvider for CliAgentProvider {
                 out.exit_code,
                 out.stderr.len()
             );
-            return Err(LlmError::Provider(format!(
-                "the '{}' CLI exited with code {:?}",
-                self.spec.binary, out.exit_code
-            )));
+            return Err(failure_from_exit(self.spec, &out));
         }
 
         // A truncated stream that fails to parse is an error — never a
@@ -350,4 +354,54 @@ impl LlmProvider for CliAgentProvider {
             detail: version_detail,
         })
     }
+}
+
+// ---------------------------------------------------------------------------
+// Claude Code sign-in (the app reconnects an expired login by itself)
+// ---------------------------------------------------------------------------
+
+/// `PostProcessProvider` id of the Claude Code adapter.
+pub const CLAUDE_PROVIDER_ID: &str = "cli_agent/claude";
+const CLAUDE_LOGIN_ARGV: &[&str] = &["auth", "login"];
+
+/// A running `claude auth login`. Dropping it kills the process tree.
+pub struct LoginProcess {
+    child: ChildTreeGuard,
+}
+
+impl LoginProcess {
+    /// `Some(success)` once the process ended, `None` while it runs.
+    pub fn exit_status(&mut self) -> Option<bool> {
+        match self.child.try_wait() {
+            Ok(Some(status)) => Some(status.success()),
+            Ok(None) => None,
+            Err(_) => Some(false),
+        }
+    }
+}
+
+/// Ask `claude auth status` whether the CLI is signed in. `Unknown` when the
+/// binary is missing or the probe misbehaves — callers never act on it.
+pub async fn claude_auth_state(config: &CliAgentConfig) -> ClaudeAuthState {
+    let Some(spec) = adapter_for(CLAUDE_PROVIDER_ID) else {
+        return ClaudeAuthState::Unknown;
+    };
+    let (Some(binary), Some(argv)) = (resolve_binary(spec, config), spec.auth_probe_argv) else {
+        return ClaudeAuthState::Unknown;
+    };
+    let argv: Vec<String> = argv.iter().map(|s| s.to_string()).collect();
+    match run_headless(&binary, &argv, spec, None, PROBE_TIMEOUT).await {
+        Ok(out) if out.exit_code == Some(0) => parse_claude_auth_status(&out.stdout),
+        Ok(_) | Err(_) => ClaudeAuthState::Unknown,
+    }
+}
+
+/// Start the browser sign-in (`claude auth login`) with no console window.
+pub fn start_claude_login(config: &CliAgentConfig) -> Result<LoginProcess, LlmError> {
+    let spec = adapter_for(CLAUDE_PROVIDER_ID)
+        .ok_or_else(|| LlmError::Provider("Claude Code adapter missing".into()))?;
+    let binary = resolve_binary(spec, config).ok_or_else(|| {
+        LlmError::Provider(format!("the '{}' CLI was not found on PATH", spec.binary))
+    })?;
+    spawn_login(&binary, CLAUDE_LOGIN_ARGV, spec).map(|child| LoginProcess { child })
 }
