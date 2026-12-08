@@ -5,7 +5,9 @@
 
 use super::{ModelStateEvent, TranscriptionManager};
 use crate::managers::model::EngineType;
-use crate::settings::{get_settings, OrtAcceleratorSetting, TranscribeAcceleratorSetting};
+use crate::settings::{
+    get_settings, AppSettings, OrtAcceleratorSetting, TranscribeAcceleratorSetting,
+};
 use anyhow::Result;
 use log::{debug, info, warn};
 use serde::Serialize;
@@ -139,23 +141,7 @@ impl TranscriptionManager {
                     Some(index) => resolve_device_index(index).inspect_err(|e| {
                         emit_loading_failed(&e.to_string());
                     })?,
-                    None => {
-                        let settings = get_settings(&self.app_handle);
-                        let accelerator = settings.transcribe_accelerator;
-                        let device = resolve_gpu_device(
-                            accelerator,
-                            settings.transcribe_gpu_device.as_deref(),
-                        );
-                        // Backend::Auto accepts an exact GPU device. Without a
-                        // valid exact device, backend selection handles the
-                        // retired generic GPU state and host CPU guard.
-                        let backend = if device.is_some() {
-                            Backend::Auto
-                        } else {
-                            select_transcribe_backend(accelerator)
-                        };
-                        (backend, device)
-                    }
+                    None => persisted_backend_and_device(&get_settings(&self.app_handle)),
                 };
                 let requested_device = device
                     .as_ref()
@@ -330,6 +316,25 @@ impl TranscriptionManager {
             None => None,
         }
     }
+}
+
+/// Backend + dispositivo do transcribe-cpp segundo a preferência de acelerador
+/// persistida — a mesma escolha para o motor principal e para o de resgate de
+/// idioma (`super::rescue`).
+pub(super) fn persisted_backend_and_device(
+    settings: &AppSettings,
+) -> (Backend, Option<transcribe_cpp::Device>) {
+    let accelerator = settings.transcribe_accelerator;
+    let device = resolve_gpu_device(accelerator, settings.transcribe_gpu_device.as_deref());
+    // Backend::Auto accepts an exact GPU device. Without a valid exact device,
+    // backend selection handles the retired generic GPU state and host CPU
+    // guard.
+    let backend = if device.is_some() {
+        Backend::Auto
+    } else {
+        select_transcribe_backend(accelerator)
+    };
+    (backend, device)
 }
 
 /// Initialize the transcribe-cpp native backend once at startup: route native +

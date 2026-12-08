@@ -23,6 +23,7 @@ mod inference;
 mod language;
 mod postprocess;
 mod prompt;
+mod rescue;
 mod streaming;
 pub(crate) mod translation;
 
@@ -151,6 +152,9 @@ pub struct TranscriptionManager {
     /// `is_model_loaded()` consults this so the model still reports "loaded"
     /// while the worker holds it.
     active_engine_lease: Arc<AtomicU64>,
+    /// Segundo motor (idioma fixo) para os trechos em que o principal escreve
+    /// inglês no lugar do idioma esperado; ver [`rescue`].
+    rescue: Arc<rescue::RescueState>,
 }
 
 impl TranscriptionManager {
@@ -172,6 +176,7 @@ impl TranscriptionManager {
             next_stream_worker_id: Arc::new(AtomicU64::new(1)),
             active_stream_worker: Arc::new(AtomicU64::new(0)),
             active_engine_lease: Arc::new(AtomicU64::new(0)),
+            rescue: Arc::new(rescue::RescueState::default()),
         };
 
         // Start the idle watcher
@@ -221,6 +226,9 @@ impl TranscriptionManager {
                         let limit_ms = limit_seconds * 1000;
 
                         if idle_ms > limit_ms {
+                            // O motor de resgate de idioma sai mesmo quando o
+                            // principal já não está carregado.
+                            manager_cloned.rescue.unload();
                             // idle -> unload
                             if manager_cloned.is_model_loaded() {
                                 let unload_start = std::time::Instant::now();
@@ -272,6 +280,8 @@ impl TranscriptionManager {
     /// latest settings.
     pub fn reload_model_on_next_use(&self) {
         self.reload_model_on_next_use.store(true, Ordering::Release);
+        // O motor de resgate recarrega no próximo uso, já no novo acelerador.
+        self.rescue.unload();
     }
 
     /// Atomically check whether a model load is in progress and, if not, mark
@@ -308,6 +318,8 @@ impl TranscriptionManager {
             let mut current_model = self.current_model_id.lock().unwrap();
             *current_model = None;
         }
+        // O motor de resgate de idioma acompanha o principal.
+        self.rescue.unload();
 
         // Emit unloaded event
         let _ = self.app_handle.emit(
@@ -458,6 +470,23 @@ impl TranscriptionManager {
         audio: Vec<f32>,
         session_settings: Option<AppSettings>,
     ) -> Result<String> {
+        self.transcribe_inner(audio, session_settings, None)
+    }
+
+    /// Like [`Self::transcribe`], but with the language intent forced to
+    /// `language` (`"auto"` = auto-detect) instead of the persisted
+    /// `selected_language`. Used by the headless `--transcribe-file
+    /// --language` path so model comparisons never touch the user's settings.
+    pub fn transcribe_in_language(&self, audio: Vec<f32>, language: &str) -> Result<String> {
+        self.transcribe_inner(audio, None, Some(language))
+    }
+
+    fn transcribe_inner(
+        &self,
+        audio: Vec<f32>,
+        session_settings: Option<AppSettings>,
+        language_override: Option<&str>,
+    ) -> Result<String> {
         self.touch_activity();
         let settings = session_settings
             .clone()
@@ -465,8 +494,7 @@ impl TranscriptionManager {
         let buffer = AudioBuffer::dictation(audio);
         let opts = SttOptions {
             // `None` = auto, conforme o contrato.
-            language: (settings.selected_language != "auto")
-                .then(|| settings.selected_language.clone()),
+            language: stt_language(&settings.selected_language, language_override),
             vocabulary_hints: settings.custom_words.clone(),
             diarize: false,
             timeout: SttOrchestrator::dictation_timeout(buffer.duration_secs()),
@@ -546,6 +574,16 @@ impl Drop for TranscriptionManager {
     }
 }
 
+/// The language hint sent to the STT provider: a non-blank override wins over
+/// the persisted intent, and `"auto"` (either way) means no hint.
+fn stt_language(persisted_intent: &str, language_override: Option<&str>) -> Option<String> {
+    let intent = language_override
+        .map(str::trim)
+        .filter(|lang| !lang.is_empty())
+        .unwrap_or(persisted_intent);
+    (intent != "auto").then(|| intent.to_string())
+}
+
 fn loading_model_matches_request(pending: Option<&str>, requested: &str) -> bool {
     pending == Some(requested)
 }
@@ -564,5 +602,39 @@ mod translation_load_tests {
             "turbo"
         ));
         assert!(!super::loading_model_matches_request(None, "medium"));
+    }
+}
+
+#[cfg(test)]
+mod stt_language_tests {
+    use super::stt_language;
+
+    #[test]
+    fn auto_intent_means_no_language_hint() {
+        assert_eq!(stt_language("auto", None), None);
+    }
+
+    #[test]
+    fn persisted_language_is_sent_when_no_override() {
+        assert_eq!(stt_language("pt", None).as_deref(), Some("pt"));
+    }
+
+    #[test]
+    fn override_wins_over_persisted_language() {
+        assert_eq!(
+            stt_language("auto", Some("pt-BR")).as_deref(),
+            Some("pt-BR")
+        );
+        assert_eq!(stt_language("en", Some("pt")).as_deref(), Some("pt"));
+    }
+
+    #[test]
+    fn auto_override_forces_auto_detection() {
+        assert_eq!(stt_language("pt", Some("auto")), None);
+    }
+
+    #[test]
+    fn blank_override_is_ignored() {
+        assert_eq!(stt_language("pt", Some("  ")).as_deref(), Some("pt"));
     }
 }

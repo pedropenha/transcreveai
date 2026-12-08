@@ -51,6 +51,25 @@ impl TranscriptionManager {
         opts: &SttOptions,
         session_settings: Option<&AppSettings>,
     ) -> Result<Transcript, SttError> {
+        let transcript = self.transcribe_primary(audio, opts, session_settings)?;
+        if transcript.text.trim().is_empty() {
+            return Ok(transcript);
+        }
+        // Inglês onde se esperava outro idioma (Parakeet v3 não aceita
+        // indicação de idioma): o trecho é refeito pelo motor de resgate.
+        let settings = session_settings
+            .cloned()
+            .unwrap_or_else(|| get_settings(&self.app_handle));
+        Ok(self.rescue_language_leak(audio, opts, &settings, transcript))
+    }
+
+    /// A tentativa no motor principal, sem o resgate de idioma.
+    fn transcribe_primary(
+        &self,
+        audio: &[f32],
+        opts: &SttOptions,
+        session_settings: Option<&AppSettings>,
+    ) -> Result<Transcript, SttError> {
         #[cfg(debug_assertions)]
         if std::env::var("TRANSCREVE_FORCE_TRANSCRIPTION_FAILURE").is_ok() {
             return Err(SttError::Provider(
