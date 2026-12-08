@@ -46,6 +46,11 @@ pub struct CliArgs {
     #[arg(long)]
     pub model: Option<String>,
 
+    /// Language intent for --transcribe-file (`auto` or a code such as `pt`
+    /// or `pt-BR`), overriding the persisted selection without changing it.
+    #[arg(long, value_name = "CODE")]
+    pub language: Option<String>,
+
     /// Hard-select the compute device for --transcribe-file by its registry
     /// index (see --list-devices). Omit to use the persisted accelerator
     /// setting. transcribe-cpp (whisper-family) models only.
