@@ -156,7 +156,7 @@ impl TranscriptionManager {
                 // The bound backend may differ from the request (e.g. CPU
                 // fallback under Auto); log what actually loaded.
                 let bound_backend = model.backend();
-                let session = model.session().map_err(|e| {
+                let mut session = model.session().map_err(|e| {
                     let error_msg = format!(
                         "Failed to create session for whisper model {}: {}",
                         model_id, e
@@ -176,10 +176,11 @@ impl TranscriptionManager {
                     caps.supports_language_detect,
                     caps.languages.clone(),
                 );
-                let bound_device = model
-                    .device()
-                    .map(|device| transcribe_device_label(&device))
-                    .unwrap_or_else(|_| "unknown".to_string());
+                let bound = model.device().ok();
+                let bound_device = bound
+                    .as_ref()
+                    .map(transcribe_device_label)
+                    .unwrap_or_else(|| "unknown".to_string());
                 info!(
                     "Loaded whisper model '{}' (requested {:?}, requested device '{}', \
                      bound backend '{}', bound device '{}', supports_streaming={}, \
@@ -193,6 +194,12 @@ impl TranscriptionManager {
                     caps.supports_translate,
                     caps.supports_language_detect
                 );
+                // Na GPU a primeira inferência é muito mais lenta que as
+                // seguintes; paga-se esse custo aqui, não no primeiro ditado.
+                if bound.as_ref().is_some_and(is_transcribe_gpu_device) {
+                    super::warmup::warm_up(&mut session, model_id)
+                        .inspect_err(|e| emit_loading_failed(&e.to_string()))?;
+                }
                 LoadedEngine::TranscribeCpp(session)
             }
             EngineType::Parakeet => {
