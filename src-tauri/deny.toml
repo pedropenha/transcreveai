@@ -30,6 +30,10 @@ ignore = [
   { id = "RUSTSEC-2024-0429", reason = "Linux-only GTK3 stack retained until the planned Linux port; affected VariantStrIter API is unused" },
   { id = "RUSTSEC-2026-0097", reason = "Inherited build dependency; app logger does not call rand from its callbacks" },
   { id = "RUSTSEC-2026-0235", reason = "Inactive optional rkyv feature present only in Cargo.lock; cargo-deny excludes it from the resolved graph" },
+  { id = "RUSTSEC-2026-0367", reason = "zip 4.x via tauri-plugin-updater; fix needs zip 9 and a Tauri core upgrade. The updater only extracts archives after minisign verification" },
+  { id = "RUSTSEC-2026-0368", reason = "zip 4.x via tauri-plugin-updater; fix needs zip 9 and a Tauri core upgrade. The updater only extracts archives after minisign verification" },
+  { id = "RUSTSEC-2026-0369", reason = "zip 4.x via tauri-plugin-updater; fix needs zip 9 and a Tauri core upgrade. The updater only extracts archives after minisign verification" },
+  { id = "RUSTSEC-2026-0370", reason = "zvariant was merged into zbus 6; inherited through zbus 5 (keyring, Tauri plugins) until they migrate" },
 ]
 
 [licenses]
