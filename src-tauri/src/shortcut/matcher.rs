@@ -221,6 +221,8 @@ impl HotkeyMatcher {
 
     /// The parsed hotkey for a binding — the dispatcher needs the shape
     /// (modifier-only? involves Win/Alt?) to decide menu-mask injection.
+    /// Usado só pelos testes até o dispatcher consumi-lo.
+    #[allow(dead_code)]
     pub fn hotkey(&self, binding_id: &str) -> Option<Hotkey> {
         self.bindings.get(binding_id).map(|reg| reg.hotkey)
     }

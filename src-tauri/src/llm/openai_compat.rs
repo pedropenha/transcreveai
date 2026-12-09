@@ -11,7 +11,9 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 /// Health checks stay cheap and short — they only validate the credential
-/// and connectivity, not the model's output.
+/// and connectivity, not the model's output. `health_check` ainda não tem
+/// chamador (tela de provedores).
+#[allow(dead_code)]
 const HEALTH_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// OpenAI's newer chat models reject the legacy `max_tokens` parameter and

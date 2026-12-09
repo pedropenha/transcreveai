@@ -102,6 +102,7 @@ impl<S: MicUsageSource> MicUsageMonitor<S> {
 /// consumer can log/emit only on edges while still re-classifying on every
 /// tick (window titles move independently of the mic set). Suppressed ticks
 /// are silent. Runs until `stop` flips; meant for a dedicated thread.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub fn run_loop<S, Gate, Tick>(source: S, mut gate: Gate, mut on_tick: Tick, stop: Arc<AtomicBool>)
 where
     S: MicUsageSource,

@@ -731,7 +731,7 @@ pub async fn suggest_azure_items(
         .post_process_provider(&settings.post_process_provider_id)
         .ok_or_else(|| ConnectorError::new(ConnectorErrorCode::UnsupportedCapability))?;
     let api_key = crate::secrets::provider_api_key(app, &provider.id).unwrap_or_default();
-    if crate::llm::router::requires_api_key(&provider) && api_key.trim().is_empty() {
+    if crate::llm::router::requires_api_key(provider) && api_key.trim().is_empty() {
         return Err(ConnectorError::new(
             ConnectorErrorCode::UnsupportedCapability,
         ));

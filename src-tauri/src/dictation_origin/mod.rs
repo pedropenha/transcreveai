@@ -79,6 +79,7 @@ const FRIENDLY_NAMES: &[(&str, &str)] = &[
 ];
 
 /// Last path segment, accepting both separators.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 fn file_name_of(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
 }

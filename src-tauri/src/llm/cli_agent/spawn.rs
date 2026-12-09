@@ -65,6 +65,8 @@ pub(crate) fn candidate_names(binary: &str, _pathext: &[String]) -> Vec<String> 
     vec![binary.to_string()]
 }
 
+// O `return` do bloco `cfg(unix)` é o fim da função nesse alvo.
+#[allow(clippy::needless_return)]
 pub(crate) fn is_executable_file(path: &Path) -> bool {
     if !path.is_file() {
         return false;

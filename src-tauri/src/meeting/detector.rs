@@ -256,6 +256,7 @@ pub struct DetectorStartRequest {
 /// on. `ignore` answers `false` unconditionally — ignored matches never
 /// promote to detections upstream, but the predicate still refuses them so
 /// the global toggle can never resurrect one.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub fn wants_auto_start(action: RuleAction, global_auto_start: bool) -> bool {
     match action {
         RuleAction::AutoStart => true,
