@@ -25,8 +25,8 @@ mod postprocess;
 mod prompt;
 mod rescue;
 mod streaming;
-mod warmup;
 pub(crate) mod translation;
+mod warmup;
 
 pub use engine::{
     apply_accelerator_settings, describe_compute_devices, get_available_accelerators,

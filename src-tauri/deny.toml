@@ -34,6 +34,18 @@ ignore = [
   { id = "RUSTSEC-2026-0368", reason = "zip 4.x via tauri-plugin-updater; fix needs zip 9 and a Tauri core upgrade. The updater only extracts archives after minisign verification" },
   { id = "RUSTSEC-2026-0369", reason = "zip 4.x via tauri-plugin-updater; fix needs zip 9 and a Tauri core upgrade. The updater only extracts archives after minisign verification" },
   { id = "RUSTSEC-2026-0370", reason = "zvariant was merged into zbus 6; inherited through zbus 5 (keyring, Tauri plugins) until they migrate" },
+  { id = "RUSTSEC-2026-0371", reason = "zbus_names was merged into zbus 6; inherited through zbus 5 (keyring, Tauri plugins) until they migrate" },
+  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive was merged into zbus 6; inherited through zbus 5 (keyring, Tauri plugins) until they migrate" },
+  { id = "RUSTSEC-2026-0429", reason = "zip 4.x via tauri-plugin-updater; fix needs zip 9 and a Tauri core upgrade. The updater only extracts archives after minisign verification" },
+  { id = "RUSTSEC-2026-0545", reason = "zip 4.x via tauri-plugin-updater; fix needs zip 9 and a Tauri core upgrade. Update archives are not AES-encrypted" },
+  { id = "RUSTSEC-2026-0548", reason = "zip 4.x via tauri-plugin-updater; fix needs zip 9 and a Tauri core upgrade. The updater only extracts archives after minisign verification" },
+  { id = "RUSTSEC-2026-0441", reason = "Inherited transitive pin-utils dependency; no patched release exists" },
+  { id = "RUSTSEC-2026-0542", reason = "Inherited transitive humantime dependency; no patched release exists" },
+  { id = "RUSTSEC-2026-0543", reason = "chrono has no patched release; replacement is a crate-wide migration tracked separately" },
+  { id = "RUSTSEC-2026-0457", reason = "rmcp is pinned to =3.5.0 (F013); the upgrade to a patched 3.x is tracked separately. MCP servers are added by the user, not by remote content" },
+  { id = "RUSTSEC-2026-0461", reason = "rmcp is pinned to =3.5.0 (F013); affects the Streamable HTTP server transport, which this app does not enable" },
+  { id = "RUSTSEC-2026-0462", reason = "rmcp is pinned to =3.5.0 (F013); the upgrade to a patched 3.x is tracked separately. MCP servers are added by the user, not by remote content" },
+  { id = "RUSTSEC-2026-0459", reason = "Bundled SQLite via rusqlite 0.37; the fix needs a rusqlite major upgrade. The database only runs the app's own queries on its local file" },
 ]
 
 [licenses]
