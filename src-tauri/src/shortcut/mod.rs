@@ -1333,7 +1333,12 @@ pub fn change_post_process_base_url_setting(
 
     let provider = settings
         .post_process_provider_mut(&provider_id)
-        .expect("Provider looked up above must exist");
+        .ok_or_else(|| {
+            CommandError::new(
+                CommandErrorCode::NotFound,
+                format!("Provider '{label}' not found"),
+            )
+        })?;
 
     if provider.id != "custom" {
         return Err(CommandError::new(

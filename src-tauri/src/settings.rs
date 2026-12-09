@@ -2610,6 +2610,8 @@ mod tests {
         );
         map.insert("audio_feedback".into(), serde_json::json!(false));
         map.insert("app_language".into(), serde_json::json!("en"));
+        // Explícito: o padrão de `paste_method` varia por plataforma.
+        map.insert("paste_method".into(), serde_json::json!("ctrl_v"));
         // A store from schema 2 predates the v1 fields entirely.
         for key in [
             "insertion_method",
@@ -2854,7 +2856,7 @@ mod tests {
     fn missing_binding_merge_adds_meeting_toggle_to_old_stores() {
         let raw = serde_json::json!({ "bindings": {} });
         let mut settings: AppSettings = serde_json::from_value(raw).expect("store must parse");
-        assert!(settings.bindings.get("meeting_toggle").is_none());
+        assert!(!settings.bindings.contains_key("meeting_toggle"));
 
         for (key, value) in get_default_settings().bindings {
             if let std::collections::hash_map::Entry::Vacant(entry) = settings.bindings.entry(key) {

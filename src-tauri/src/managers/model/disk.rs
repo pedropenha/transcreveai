@@ -116,7 +116,10 @@ mod imp {
         if rc != 0 {
             return None;
         }
-        Some(u64::from(stat.f_bavail) * stat.f_frsize as u64)
+        // Os tipos dos campos de `statvfs` variam por plataforma (u32/u64).
+        #[allow(clippy::useless_conversion, clippy::unnecessary_cast)]
+        let free_bytes = u64::from(stat.f_bavail) * stat.f_frsize as u64;
+        Some(free_bytes)
     }
 }
 

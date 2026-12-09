@@ -23,11 +23,15 @@ const MAX_ERROR_BODY_CHARS: usize = 400;
 /// What to send. `Post` carries a JSON body; `Get` is for `…/models` health
 /// checks.
 pub(crate) enum Request {
+    // Só o `health_check` usa, e ele ainda não tem chamador.
+    #[allow(dead_code)]
     Get,
     Post(Value),
 }
 
 pub(crate) struct HttpOutcome {
+    // Só o `health_check` lê, e ele ainda não tem chamador.
+    #[allow(dead_code)]
     pub status: StatusCode,
     pub body: Vec<u8>,
     pub latency_ms: u32,

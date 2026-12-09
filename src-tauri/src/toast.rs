@@ -426,6 +426,8 @@ fn place_toast_window(app: &AppHandle, window: &tauri::webview::WebviewWindow) {
     let content_height = lock_state(app)
         .map(|s| s.content_height)
         .unwrap_or(TOAST_DEFAULT_HEIGHT);
+    // Largura e altura físicas só entram no caminho do Windows.
+    #[cfg_attr(not(target_os = "windows"), allow(unused_variables))]
     let Some((x, y, w, h, _scale)) = toast_bounds_physical(app, content_height) else {
         log::debug!("toast: no monitor for placement");
         return;
@@ -779,6 +781,7 @@ fn create_toast_window(app_handle: &AppHandle) {
     }
 
     match builder.build() {
+        #[cfg_attr(not(target_os = "windows"), allow(unused_variables))]
         Ok(window) => {
             #[cfg(target_os = "windows")]
             crate::overlay::apply_overlay_extended_styles(&window);

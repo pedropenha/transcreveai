@@ -34,6 +34,7 @@ pub(super) async fn run_native_checked(
     })?
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn transparency_allowed(value: Option<u32>) -> bool {
     value != Some(0)
 }

@@ -755,6 +755,9 @@ mod tests {
     #[test]
     fn window_change_copies_only_when_option_enabled() {
         let mut c = ctx();
+        // Método explícito: o `Auto` resolve diferente por plataforma e este
+        // teste é sobre a troca de janela, não sobre a heurística.
+        c.requested = InsertionMethod::Paste;
         c.target.window_id = Some(0x2222); // focus moved since session start
         c.clipboard_only_on_window_change = true;
         assert_eq!(

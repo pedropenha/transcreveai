@@ -136,7 +136,9 @@ pub struct CliAgentSpec {
     pub label: &'static str,
     /// Literal install command shown when the binary is absent (FR-012-02).
     pub install_hint: &'static str,
-    /// Cheap probe argv (`--version`) — proves the binary runs.
+    /// Cheap probe argv (`--version`) — proves the binary runs. Lido só pelo
+    /// `health_check`, que ainda não tem chamador.
+    #[allow(dead_code)]
     pub version_argv: &'static [&'static str],
     /// Optional auth probe (`login status` / `auth status`) — proves the
     /// CLI's own session works when `--version` alone cannot.
@@ -155,6 +157,8 @@ pub struct CliAgentSpec {
     denied_extra_args: &'static [&'static str],
     build_argv: BuildArgv,
     parse_output: ParseOutput,
+    // Lido só pelo `health_check`, que ainda não tem chamador.
+    #[allow(dead_code)]
     check_auth: Option<CheckAuth>,
     /// Classifies a failed run's stdout (login / usage / network) — `None`
     /// keeps the generic "exited with code" error.

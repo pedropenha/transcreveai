@@ -274,7 +274,8 @@ mod macos {
         // owned by the retained input source and stays valid until source is
         // dropped after the scan. LMGetKbdType has no arguments and returns the
         // physical keyboard type used by UCKeyTranslate.
-        let (source, layout, keyboard_type) = unsafe {
+        // `_source` só existe para manter a fonte viva até o fim do escopo.
+        let (_source, layout, keyboard_type) = unsafe {
             let source = InputSource(TISCopyCurrentKeyboardLayoutInputSource());
             if source.0.is_null() {
                 return Err("macOS returned no current keyboard layout input source".into());

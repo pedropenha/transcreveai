@@ -1,0 +1,11 @@
+# Toolchain fixo para builds locais e do CI usarem o mesmo compilador.
+#
+# Por que 1.98.1 e não `stable`: a partir do Rust 1.100 o Cargo usa sempre o
+# novo layout de build-dir (`build/<pacote>/<hash>/out`), e o build script do
+# ort-sys 2.0.0-rc.12 (feature `copy-dylibs`) ainda calcula o diretório de
+# destino das DLLs pelo layout antigo — no Windows ele entra em pânico ao
+# copiar a DirectML.dll para uma pasta que não existe. Suba esta versão quando
+# o ort-sys (via transcribe-rs) for compatível com o layout novo.
+[toolchain]
+channel = "1.98.1"
+components = ["clippy", "rustfmt", "llvm-tools-preview"]

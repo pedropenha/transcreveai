@@ -506,6 +506,8 @@ impl Runner {
         // (A dictation interval that *closed* between passes can only make
         // the list differ; `end` never moves an interval's start, so a
         // settled prefix stays settled.)
+        // O índice é o próprio dado: é ele que vira o ponto de retomada.
+        #[allow(clippy::needless_range_loop)]
         for index in job.resume_span..spans.len() {
             let span = spans[index];
             let (start, end) = span.samples(samples.len());

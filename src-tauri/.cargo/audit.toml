@@ -3,5 +3,19 @@ ignore = [
   "RUSTSEC-2026-0194",
   "RUSTSEC-2026-0195",
   "RUSTSEC-2026-0235",
+  # zip 4.x via tauri-plugin-updater: fix needs zip 9 and a Tauri core
+  # upgrade; the updater only extracts archives after minisign verification.
+  "RUSTSEC-2026-0367",
+  "RUSTSEC-2026-0368",
+  "RUSTSEC-2026-0369",
+  "RUSTSEC-2026-0429",
+  "RUSTSEC-2026-0545",
+  "RUSTSEC-2026-0548",
+  # rmcp is pinned to =3.5.0 (F013); the upgrade is tracked separately.
+  "RUSTSEC-2026-0457",
+  "RUSTSEC-2026-0461",
+  "RUSTSEC-2026-0462",
+  # Bundled SQLite via rusqlite 0.37; the fix needs a rusqlite major upgrade.
+  "RUSTSEC-2026-0459",
 ]
 informational_warnings = ["unmaintained", "unsound"]
