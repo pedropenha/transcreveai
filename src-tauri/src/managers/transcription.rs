@@ -25,6 +25,7 @@ mod postprocess;
 mod prompt;
 mod rescue;
 mod streaming;
+mod warmup;
 pub(crate) mod translation;
 
 pub use engine::{
