@@ -2011,6 +2011,89 @@ async meetingRuleDelete(id: string) : Promise<Result<null, CommandError>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Notes by creation date, newest first; `query` filters by title and text.
+ */
+async notesList(query: string) : Promise<Result<NoteSummary[], CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("notes_list", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async noteGet(id: string) : Promise<Result<NoteDetail, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_get", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * First text of a typed note.
+ */
+async noteCreate(body: string) : Promise<Result<NoteSummary, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_create", { body }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Autosave (FR-007-07).
+ */
+async noteSave(id: string, body: string) : Promise<Result<NoteSummary, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_save", { id, body }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async noteSetPinned(id: string, pinned: boolean) : Promise<Result<NoteSummary, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_set_pinned", { id, pinned }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes the note and returns it, so the page can offer "undo".
+ */
+async noteDelete(id: string) : Promise<Result<NoteDetail, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_delete", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * "Undo" of a deletion: same text, dates and pin (AC-007-06).
+ */
+async noteRestore(note: NoteDetail) : Promise<Result<NoteSummary, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_restore", { note }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The page's microphone button (FR-007-12): same edge as the "voice note"
+ * shortcut, so the first click starts and the second one saves.
+ */
+async noteToggleDictation() : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_toggle_dictation") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async toastSetCollapsed(collapsed: boolean) : Promise<Result<null, CommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("toast_set_collapsed", { collapsed }) };
@@ -3266,6 +3349,36 @@ export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "
  * `ShiftEnter` sends `Shift+Enter` for chat boxes where Enter submits.
  */
 export type NewlineMode = "raw" | "shift_enter"
+/**
+ * A note as the editor opens it. Deleting one returns it too, so "undo" can
+ * bring back its text, dates and pin (AC-007-06).
+ */
+export type NoteDetail = { id: string; body: string; 
+/**
+ * 'scratchpad' (typed) | 'voice'
+ */
+source: string; pinned: boolean; 
+/**
+ * Unix epoch seconds.
+ */
+created_at: number; updated_at: number }
+/**
+ * A row of the notes list (FR-007-13).
+ */
+export type NoteSummary = { id: string; 
+/**
+ * First line with text (FR-007-05); empty for a blank note.
+ */
+title: string; 
+/**
+ * Start of the text after the title or, in a search, the excerpt around
+ * the match.
+ */
+preview: string; pinned: boolean; 
+/**
+ * Unix epoch seconds.
+ */
+created_at: number; updated_at: number }
 /**
  * Journal row (FR-013-12): metadata + lifecycle only; the reviewed payload
  * lives in `payload_json` so reconcile is possible, never in logs.

@@ -10,6 +10,7 @@ pub mod llm;
 pub mod meeting;
 pub mod meeting_rules;
 pub mod models;
+pub mod notes;
 pub mod secrets;
 pub mod text_pipeline;
 pub mod toast;

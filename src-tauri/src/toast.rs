@@ -516,7 +516,7 @@ fn present_detection(app: &AppHandle, detection: ToastDetection) {
 
 /// Present a generic `toast://show` notice. Warnings are user-facing errors
 /// (mic fallback etc.) and intentionally bypass FR-008-12 suppression.
-fn present_notice(app: &AppHandle, notice: ToastNotice) {
+pub(crate) fn present_notice(app: &AppHandle, notice: ToastNotice) {
     {
         let Some(mut state) = lock_state(app) else {
             return;
@@ -527,6 +527,28 @@ fn present_notice(app: &AppHandle, notice: ToastNotice) {
         emit_state(app, &state);
     }
     show_toast_window(app);
+}
+
+/// A confirmation never takes the place of something that still needs an
+/// answer: a detected meeting, or a notice with a button.
+pub(crate) fn confirmation_fits(state: &ToastState, kind: &str) -> bool {
+    let is_answer_pending = state
+        .notice
+        .as_ref()
+        .is_some_and(|notice| notice.kind != kind && notice.action.is_some());
+    state.detection.is_none() && !is_answer_pending
+}
+
+/// Present a passive "it worked" notice (FR-007-04). Unlike a warning it
+/// honors FR-008-12, so nothing pops up over a presentation; the Flow Bar's
+/// check mark still confirms.
+pub(crate) fn present_confirmation(app: &AppHandle, notice: ToastNotice) {
+    let fits = lock_state(app).is_some_and(|state| confirmation_fits(&state, &notice.kind));
+    if !fits || meeting_toast_suppressed(&platform_notification_source()) {
+        log::debug!("toast: confirmation '{}' withheld", notice.kind);
+        return;
+    }
+    present_notice(app, notice);
 }
 
 fn handle_detector_event(app: &AppHandle, payload: &str) {

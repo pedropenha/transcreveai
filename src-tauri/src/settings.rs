@@ -1512,6 +1512,19 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
 
+    // FR-007-01: speak a note; the text is saved in the Notes page instead of
+    // being typed. Missing-key merge on load, like `meeting_toggle`.
+    bindings.insert(
+        crate::voice_notes::VOICE_NOTE_BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::voice_notes::VOICE_NOTE_BINDING.to_string(),
+            name: "Voice Note".to_string(),
+            description: "Saves what you say as a note.".to_string(),
+            default_binding: "ctrl+alt+n".to_string(),
+            current_binding: "ctrl+alt+n".to_string(),
+        },
+    );
+
     AppSettings {
         settings_schema_version: default_settings_schema_version(),
         bindings,
@@ -2903,6 +2916,19 @@ mod tests {
         assert_eq!(binding.id, "meeting_toggle");
         assert_eq!(binding.default_binding, "ctrl+alt+m");
         assert_eq!(binding.current_binding, "ctrl+alt+m");
+    }
+
+    #[test]
+    fn default_bindings_include_the_voice_note_with_a_free_shortcut() {
+        let settings = get_default_settings();
+        let binding = &settings.bindings["voice_note"];
+        assert_eq!(binding.default_binding, "ctrl+alt+n");
+        let same_shortcut = settings
+            .bindings
+            .values()
+            .filter(|other| other.default_binding == binding.default_binding)
+            .count();
+        assert_eq!(same_shortcut, 1);
     }
 
     /// `get_settings` merges `get_default_settings().bindings` for missing

@@ -44,6 +44,7 @@ mod tray;
 mod tray_i18n;
 mod updater_policy;
 mod utils;
+mod voice_notes;
 mod window_labels;
 
 pub use cli::CliArgs;
@@ -1138,6 +1139,14 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::meeting_rules::meeting_rule_add,
             commands::meeting_rules::meeting_rule_set_action,
             commands::meeting_rules::meeting_rule_delete,
+            commands::notes::notes_list,
+            commands::notes::note_get,
+            commands::notes::note_create,
+            commands::notes::note_save,
+            commands::notes::note_set_pinned,
+            commands::notes::note_delete,
+            commands::notes::note_restore,
+            commands::notes::note_toggle_dictation,
             commands::toast::toast_set_collapsed,
             commands::toast::toast_reopen,
             commands::toast::toast_dismiss,

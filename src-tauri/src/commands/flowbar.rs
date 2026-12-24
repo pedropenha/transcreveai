@@ -101,22 +101,27 @@ pub async fn flowbar_retry_last_failed(
     .await
 }
 
-/// The stop button must use the action that owns the active translated capture.
+/// The stop button must use the action that owns the active capture: a
+/// translation or a voice note stopped as a plain dictation would be typed.
 pub(crate) fn flowbar_dictation_binding(active: Option<&str>) -> &'static str {
-    if active == Some("transcribe_translate") {
-        "transcribe_translate"
-    } else {
-        "transcribe"
+    match active {
+        Some("transcribe_translate") => "transcribe_translate",
+        Some(crate::voice_notes::VOICE_NOTE_BINDING) => crate::voice_notes::VOICE_NOTE_BINDING,
+        _ => "transcribe",
     }
 }
 
 #[cfg(test)]
-mod translation_tests {
+mod tests {
     #[test]
-    fn translation_flowbar_routes_only_active_translated_capture() {
+    fn stop_button_keeps_the_binding_that_owns_the_capture() {
         assert_eq!(
             super::flowbar_dictation_binding(Some("transcribe_translate")),
             "transcribe_translate"
+        );
+        assert_eq!(
+            super::flowbar_dictation_binding(Some("voice_note")),
+            "voice_note"
         );
         assert_eq!(super::flowbar_dictation_binding(None), "transcribe");
         assert_eq!(
