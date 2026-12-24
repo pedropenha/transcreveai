@@ -2094,6 +2094,29 @@ async noteToggleDictation() : Promise<Result<null, CommandError>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * State of the page's microphone when the page opens in the middle of a voice
+ * note; later changes arrive as `session://state`.
+ */
+async noteDictationStatus() : Promise<Result<NoteDictationStatus, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_dictation_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * "Tentar de novo" in the notice of a voice note that was not saved.
+ */
+async noteRetryUnsaved() : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_retry_unsaved") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async toastSetCollapsed(collapsed: boolean) : Promise<Result<null, CommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("toast_set_collapsed", { collapsed }) };
@@ -3362,6 +3385,10 @@ source: string; pinned: boolean;
  * Unix epoch seconds.
  */
 created_at: number; updated_at: number }
+/**
+ * What the page's microphone shows.
+ */
+export type NoteDictationStatus = "idle" | "recording" | "processing"
 /**
  * A row of the notes list (FR-007-13).
  */

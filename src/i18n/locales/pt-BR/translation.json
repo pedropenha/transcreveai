@@ -1210,7 +1210,8 @@
     "openNotes": "Abrir notas",
     "noteSaved": "Nota salva",
     "noteSaveFailed": "A nota não foi salva",
-    "noteSaveFailedHint": "O que você falou está no histórico de ditados, na tela Início."
+    "noteSaveFailedHint": "O que você falou está guardado. Tente de novo ou abra as Notas depois: ela é salva sozinha.",
+    "retryNoteSave": "Tentar de novo"
   },
   "notes": {
     "new": "Nova nota",
@@ -1245,7 +1246,7 @@
     "undo": "Desfazer",
     "deleteError": "Não foi possível excluir a nota",
     "restoreError": "Não foi possível recuperar a nota",
-    "saveError": "A nota não foi salva. Copie o texto para não perdê-lo.",
+    "saveError": "A nota ainda não foi salva. O app continua tentando; se precisar, copie o texto.",
     "editedAt": "Editada em {{date}}",
     "text": "Texto da nota",
     "placeholder": "Escreva ou dite",

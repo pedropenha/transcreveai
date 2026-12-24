@@ -32,6 +32,7 @@ mod overlay;
 mod paste_tx;
 pub mod pipeline;
 pub mod portable;
+mod quit;
 mod secrets;
 mod secure_input;
 mod settings;
@@ -439,7 +440,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                         return;
                     }
                 }
-                app.exit(0);
+                quit::quit_after_saving(app);
             }
             _ => {}
         })
@@ -1147,6 +1148,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::notes::note_delete,
             commands::notes::note_restore,
             commands::notes::note_toggle_dictation,
+            commands::notes::note_dictation_status,
+            commands::notes::note_retry_unsaved,
             commands::toast::toast_set_collapsed,
             commands::toast::toast_reopen,
             commands::toast::toast_dismiss,
@@ -1554,7 +1557,9 @@ pub fn run(cli_args: CliArgs) {
                     if window.label() == window_labels::HUB
                         && (no_tray || !settings.show_tray_icon)
                     {
-                        window.app_handle().exit(0);
+                        api.prevent_close();
+                        let _res = window.hide();
+                        quit::quit_after_saving(window.app_handle());
                         return;
                     }
                 }

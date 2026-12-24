@@ -151,7 +151,11 @@ Tipos TypeScript são gerados a partir dos structs Rust (`specta`/`tauri-specta`
 
 O atalho `voice_note` e `note_toggle_dictation` abrem uma sessão de ditado com `session://state.mode = "note"`. O texto passa pelo mesmo pipeline do ditado, mas vira uma nota: nada é inserido no app em foco e a área de transferência não muda. O histórico guarda a fala com `mode = "note"` e o estado `saved_note`.
 
-Ao salvar, o núcleo emite `notes://changed` e o toast `note_saved`, com a ação `open_notes`. Se a gravação no banco falha, o toast `note_save_failed` avisa e a fala continua no histórico, onde "Tentar de novo" cria a nota.
+Ao salvar, o núcleo emite `notes://changed` e o toast `note_saved`, com a ação `open_notes`. Se a gravação no banco falha, o texto fica na memória do núcleo e o toast `note_save_failed` oferece "Tentar de novo" (`note_retry_unsaved`). A próxima nota por voz e a abertura da página Notas também salvam o que ficou esperando. O histórico guarda a fala mesmo quando o áudio não pôde ser gravado.
+
+`note_dictation_status() → "idle" | "recording" | "processing"` diz o que o microfone da página mostra quando ela abre no meio de uma nota por voz.
+
+Antes de encerrar o app, o núcleo emite `app://closing` e espera 400 ms, para a página gravar o texto que ainda não tinha salvado.
 
 ### Ditado traduzido por sessão (T-093)
 

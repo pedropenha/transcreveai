@@ -263,6 +263,11 @@ const NOTICE_ACTIONS: Readonly<Record<string, NoticeAction>> = {
     labelKey: "openNotes",
     navigateSection: "notes",
   },
+  // A voice note the database refused: the backend still has the text.
+  retry_note_save: {
+    command: "note_retry_unsaved",
+    labelKey: "retryNoteSave",
+  },
   // FR-009-02: the every-start consent reminder carries the notice text —
   // "Copiar aviso" puts it on the clipboard to paste in the meeting chat.
   copy_consent: {

@@ -33,6 +33,11 @@ pub(crate) fn validate_base_url(raw: &str) -> Result<(), EndpointError> {
     }
 }
 
+/// Whether requests to `raw` stay on this computer.
+pub(crate) fn is_local(raw: &str) -> bool {
+    Url::parse(raw.trim()).is_ok_and(|url| is_loopback(&url))
+}
+
 /// A redirect may not leave TLS, nor send a remote provider's request (key and
 /// text included) to a server on this computer.
 fn redirect_allowed(from: &Url, to: &Url) -> bool {
@@ -99,6 +104,14 @@ mod tests {
                 "{raw}"
             );
         }
+    }
+
+    #[test]
+    fn local_servers_are_recognized() {
+        assert!(is_local(" http://localhost:11434/v1 "));
+        assert!(is_local("https://127.0.0.1/v1"));
+        assert!(!is_local("https://api.openai.com/v1"));
+        assert!(!is_local("localhost"));
     }
 
     /// AC-011-06.

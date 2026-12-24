@@ -1176,13 +1176,14 @@ impl ShortcutAction for TranscribeAction {
                             }
 
                             // Save the provisional history row when the WAV
-                            // was kept. `inserted` is the optimistic default —
+                            // was kept; a note's text is kept either way, as
+                            // nothing was typed anywhere else. `inserted` is the optimistic default —
                             // the row is patched with the real insertion
                             // outcome after the attempt below (FR-005-11), or
                             // overwritten on the cancelled/empty paths.
-                            let history_entry_id = if wav_saved {
+                            let history_entry_id = if wav_saved || is_note {
                                 match hm.save_session_entry(SessionEntry {
-                                    file_name: Some(file_name.clone()),
+                                    file_name: wav_saved.then(|| file_name.clone()),
                                     origin: origin.clone(),
                                     raw_text: transcription.clone(),
                                     post_processed_text: processed.post_processed_text.clone(),

@@ -7,6 +7,8 @@ import { fromEditorText, noteStamp, toEditorText } from "./notesView";
 export interface OpenNote {
   /** Changes with every note opened, saved or not. */
   key: string;
+  /** Null for a new note that has no text yet: nothing to pin or delete. */
+  id: string | null;
   /** Text the editor starts with; later edits live in the editor. */
   body: string;
   pinned: boolean;
@@ -17,8 +19,8 @@ export interface OpenNote {
 
 interface NoteEditorProps {
   note: OpenNote;
-  /** False for a new note that has no text yet: nothing to pin or delete. */
-  isStored: boolean;
+  /** Another note is on its way: this one can no longer be pinned or deleted. */
+  isLeaving: boolean;
   locale: string;
   editorRef: React.RefObject<HTMLDivElement>;
   onEdit: (body: string) => void;
@@ -36,7 +38,7 @@ interface NoteEditorProps {
  */
 export const NoteEditor: React.FC<NoteEditorProps> = ({
   note,
-  isStored,
+  isLeaving,
   locale,
   editorRef,
   onEdit,
@@ -60,6 +62,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note.key, editorRef]);
 
+  const canChange = note.id !== null && !isLeaving;
   const stamp = noteStamp(note.createdAt, note.updatedAt, locale);
   const pinLabel = t(note.pinned ? "notes.unpin" : "notes.pin");
   const PinIcon = note.pinned ? PinOff : Pin;
@@ -82,7 +85,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           className="icon-button"
           aria-label={pinLabel}
           title={pinLabel}
-          disabled={!isStored}
+          disabled={!canChange}
           onClick={onTogglePin}
         >
           <PinIcon width={16} height={16} aria-hidden="true" />
@@ -102,7 +105,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           className="icon-button"
           aria-label={t("notes.delete")}
           title={t("notes.delete")}
-          disabled={!isStored}
+          disabled={!canChange}
           onClick={onDelete}
         >
           <Trash2 width={16} height={16} aria-hidden="true" />

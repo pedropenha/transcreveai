@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   emitTauriEvent,
   installTauriMock,
+  type CommandHandlers,
   type TauriMock,
 } from "./helpers/tauri-mock";
 
@@ -51,8 +52,13 @@ const summaryOf = (note: StoredNote) => {
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-async function openNotes(page: Page, initial: StoredNote[]) {
+async function openNotes(
+  page: Page,
+  initial: StoredNote[],
+  handlers: CommandHandlers = {},
+) {
   const db = new Map(initial.map((note) => [note.id, note]));
+  const disk = { isFull: false };
   const change = (id: unknown, over: Partial<StoredNote>) => {
     const note = { ...db.get(String(id))!, ...over };
     db.set(note.id, note);
@@ -74,11 +80,13 @@ async function openNotes(page: Page, initial: StoredNote[]) {
       db.set(note.id, note);
       return summaryOf(note);
     },
-    note_save: ({ id, body }) =>
-      change(id, {
+    note_save: ({ id, body }) => {
+      if (disk.isFull) throw new Error("disk full");
+      return change(id, {
         body: String(body),
         updated_at: Math.floor(Date.now() / 1000),
-      }),
+      });
+    },
     note_set_pinned: ({ id, pinned }) => change(id, { pinned: !!pinned }),
     note_delete: ({ id }) => {
       const note = db.get(String(id));
@@ -90,13 +98,14 @@ async function openNotes(page: Page, initial: StoredNote[]) {
       db.set(back.id, back);
       return summaryOf(back);
     },
+    ...handlers,
   });
   await page.goto("/");
   await page.getByTitle("Notes", { exact: true }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Notes" }),
   ).toBeVisible();
-  return { mock, db };
+  return { mock, db, disk };
 }
 
 const editor = (page: Page) => page.getByRole("textbox", { name: "Note text" });
@@ -190,6 +199,66 @@ test.describe("notes page", () => {
     await expect(editor(page)).toHaveText("Call the school");
     expect(db.get("a")?.body).toBe("Buy coffee, milk and bread.");
     expect(db.get("b")?.body).toBe("Call the school");
+  });
+
+  // AC-007-07.
+  test("text that could not be stored stays, and is saved later", async ({
+    page,
+  }) => {
+    const { db, disk } = await openNotes(page, [
+      stored("a", "Buy coffee.", 0),
+      stored("b", "Call the school", 1),
+    ]);
+    await expect(editor(page)).toHaveText("Buy coffee.");
+    disk.isFull = true;
+    await editor(page).fill("Buy coffee and milk.");
+    await row(page, "Call the school").click();
+    await expect(page.getByText("The note is not saved yet.")).toBeVisible();
+    await expect(editor(page)).toHaveText("Buy coffee and milk.");
+    await expect(row(page, "Buy coffee.")).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+
+    await page.getByTitle("Home", { exact: true }).click();
+    await page.getByTitle("Notes", { exact: true }).click();
+    await expect(editor(page)).toHaveText("Buy coffee and milk.");
+    expect(db.get("a")?.body).toBe("Buy coffee.");
+
+    disk.isFull = false;
+    await row(page, "Call the school").click();
+    await expect(editor(page)).toHaveText("Call the school");
+    expect(db.get("a")?.body).toBe("Buy coffee and milk.");
+    await expect(page.getByText("The note is not saved yet.")).toBeHidden();
+  });
+
+  test("closing the app stores what was just typed", async ({ page }) => {
+    const { db } = await openNotes(page, [stored("a", "Buy coffee.", 0)]);
+    await expect(editor(page)).toHaveText("Buy coffee.");
+    await editor(page).fill("Buy coffee and milk.");
+    await emitTauriEvent(page, "app://closing", null);
+    await expect.poll(() => db.get("a")?.body).toBe("Buy coffee and milk.");
+  });
+
+  test("a new note left blank does not stay in the list", async ({ page }) => {
+    const { db } = await openNotes(page, [stored("a", "Buy coffee.", 0)]);
+    await page.getByRole("button", { name: "New note" }).click();
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type("Oops");
+    await expect(row(page, "Oops")).toBeVisible();
+    await editor(page).fill("");
+    await row(page, "Buy coffee.").click();
+    await expect(page.locator(".note-row")).toHaveCount(1);
+    expect([...db.keys()]).toEqual(["a"]);
+  });
+
+  test("the microphone shows a voice note already being recorded", async ({
+    page,
+  }) => {
+    await openNotes(page, [], { note_dictation_status: "recording" });
+    await expect(
+      page.getByRole("button", { name: "Stop and save" }),
+    ).toBeVisible();
   });
 
   test("a new note exists only once it has text", async ({ page }) => {

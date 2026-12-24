@@ -44,6 +44,14 @@ struct Tracker {
 }
 
 impl Tracker {
+    /// Whether a click on `window_id` may have moved the caret. The app's own
+    /// windows are left out (clicking the Flow Bar to dictate moves nothing),
+    /// unless the text went to one of them: the Notes page.
+    #[cfg(any(target_os = "windows", test))]
+    fn click_moves_caret(&self, window_id: usize, is_own_window: bool) -> bool {
+        !is_own_window || self.last.is_some_and(|last| last.window_id == window_id)
+    }
+
     fn record_insertion(
         &mut self,
         window_id: Option<usize>,
@@ -197,12 +205,11 @@ pub(crate) fn set_signal_alive(alive: bool) {
     }
 }
 
-/// A mouse button was pressed outside the app's own windows since the last
+/// A mouse button that may have moved the caret was pressed since the last
 /// call. handy-keys reports left/right clicks only while a modifier is held,
-/// so the button state is read directly. Clicking the Flow Bar to dictate does
-/// not move the caret of the app being dictated into.
+/// so the button state is read directly.
 #[cfg(target_os = "windows")]
-pub(crate) fn clicked_outside_app() -> bool {
+pub(crate) fn clicked_away() -> bool {
     use windows::Win32::Foundation::POINT;
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -223,6 +230,7 @@ pub(crate) fn clicked_outside_app() -> bool {
 
     let mut point = POINT::default();
     let mut process_id = 0u32;
+    let root;
     // SAFETY: `point` and `process_id` are live, writable locals for the whole
     // block; the window functions accept null and stale handles.
     unsafe {
@@ -231,14 +239,15 @@ pub(crate) fn clicked_outside_app() -> bool {
         }
         // The webview's child windows belong to another process; the root
         // window is ours.
-        let root = GetAncestor(WindowFromPoint(point), GA_ROOT);
+        root = GetAncestor(WindowFromPoint(point), GA_ROOT);
         GetWindowThreadProcessId(root, Some(&mut process_id));
     }
-    process_id != std::process::id()
+    let is_own_window = process_id == std::process::id();
+    tracker().click_moves_caret(root.0 as usize, is_own_window)
 }
 
 #[cfg(not(target_os = "windows"))]
-pub(crate) fn clicked_outside_app() -> bool {
+pub(crate) fn clicked_away() -> bool {
     false
 }
 
@@ -312,6 +321,15 @@ mod tests {
         let tracker = delivered("Bom dia.", start);
         assert!(tracker.continues(EDITOR, "Tudo bem.", after(start, 120)));
         assert!(!tracker.continues(EDITOR, "Tudo bem.", after(start, 121)));
+    }
+
+    #[test]
+    fn clicks_in_the_own_windows_count_only_where_the_text_went() {
+        let tracker = delivered("Bom dia.", Instant::now());
+        assert!(tracker.click_moves_caret(2, false));
+        assert!(!tracker.click_moves_caret(2, true));
+        assert!(tracker.click_moves_caret(1, true));
+        assert!(!Tracker::default().click_moves_caret(1, true));
     }
 
     /// AC-014-02.

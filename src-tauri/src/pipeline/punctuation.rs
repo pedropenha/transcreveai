@@ -27,9 +27,23 @@ pub(super) fn run(text: &str, protected_terms: &[String]) -> String {
         .collect()
 }
 
-/// URL, e-mail ou caminho de arquivo: a pontuação faz parte do endereço.
+/// Extensões que marcam um nome de arquivo ("Relatorio.Final.docx").
+const FILE_EXTENSIONS: &[&str] = &[
+    "csv", "doc", "docx", "html", "jpeg", "jpg", "js", "json", "md", "mp3", "mp4", "pdf", "png",
+    "ppt", "pptx", "py", "rs", "ts", "tsx", "txt", "wav", "xls", "xlsx", "xml", "zip",
+];
+
+/// URL, e-mail, caminho ou nome de arquivo: a pontuação faz parte dele.
 fn is_address(token: &str) -> bool {
-    token.contains(['/', '\\', '@']) || token.to_lowercase().starts_with("www.")
+    let token = token.to_lowercase();
+    token.contains(['/', '\\', '@']) || token.starts_with("www.") || is_file_name(&token)
+}
+
+fn is_file_name(lowercase_token: &str) -> bool {
+    lowercase_token
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .rsplit_once('.')
+        .is_some_and(|(_, extension)| FILE_EXTENSIONS.contains(&extension))
 }
 
 fn is_separator(c: char) -> bool {
@@ -165,6 +179,8 @@ mod tests {
             "a Petrobras S.A.Então",
             "relatorio.pdf",
             "relatorio.PDF",
+            "Relatorio.Final.docx",
+            "(Planilha.Vendas.xlsx),",
             "ASP.NET",
             "Ph.D",
             "https://exemplo.com/a?b=c",

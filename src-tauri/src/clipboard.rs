@@ -955,7 +955,7 @@ fn paste_dispatch(
         session_window,
         target: target.clone(),
     });
-    let text = apply_insertion_spacing(
+    let spaced = apply_insertion_spacing(
         &text,
         settings.insertion_spacing,
         kind,
@@ -969,14 +969,30 @@ fn paste_dispatch(
     );
 
     let submitted = settings.auto_submit && plan.sends_auto_submit();
-    let report = deliver(&text, app_handle, &settings, plan, &target, can_deliver);
-    track_insertion(&report, target.window_id, &text, submitted);
+    // The space that continues the previous dictation belongs to that place,
+    // not to wherever the user pastes the copy.
+    let copied = match settings.insertion_spacing {
+        InsertionSpacing::AlwaysTrailing => &spaced,
+        InsertionSpacing::Smart | InsertionSpacing::None => &text,
+    };
+    let report = deliver(
+        &spaced,
+        copied,
+        app_handle,
+        &settings,
+        plan,
+        &target,
+        can_deliver,
+    );
+    track_insertion(&report, target.window_id, &spaced, submitted);
     report
 }
 
-/// Carry out `plan` and report the outcome.
+/// Carry out `plan` and report the outcome. `copied` is what
+/// `ClipboardHandling::CopyToClipboard` leaves in the clipboard.
 fn deliver(
     text: &str,
+    copied: &str,
     app_handle: AppHandle,
     settings: &AppSettings,
     plan: InsertionPlan,
@@ -1130,7 +1146,7 @@ fn deliver(
         && clipboard_handling == ClipboardHandling::CopyToClipboard
         && check_delivery(can_deliver).is_ok()
     {
-        if let Err(e) = write_text_to_clipboard(&app_handle, text) {
+        if let Err(e) = write_text_to_clipboard(&app_handle, copied) {
             log::warn!("Insertion succeeded, but copy-to-clipboard failed: {e}");
             error.get_or_insert(e);
         }

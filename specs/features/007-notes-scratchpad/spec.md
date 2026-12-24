@@ -35,7 +35,7 @@ A referência visual é o **Notas da Apple** (pedido do usuário): lista à esqu
 ### Nota aberta (coluna da direita)
 
 - **FR-007-15** (P0) No topo, centralizada e discreta, a data completa da criação: "24 de dezembro de 2026 às 10:42". Se a nota foi editada em outro momento, a mesma linha informa "Editada em …".
-- **FR-007-07** (P0) Editor de texto simples com salvamento automático (500 ms após parar de digitar, ao trocar de nota e ao sair da página). A primeira linha aparece maior, como título. Ditar dentro do editor funciona como em qualquer campo (F005).
+- **FR-007-07** (P0) Editor de texto simples com salvamento automático (500 ms após parar de digitar, ao trocar de nota, ao sair da página e ao fechar o app). Se a gravação falha, o texto continua na tela, o app tenta de novo sozinho e não troca de nota antes de conseguir. A primeira linha aparece maior, como título. Ditar dentro do editor funciona como em qualquer campo (F005).
 - **FR-007-08** (P0) Ações: nova nota, fixar, excluir com **desfazer** por 5 s, copiar.
 - **FR-007-16** (P1) Listas com marcadores e de tarefas, com formatação visível no editor.
 - **FR-007-09** (P2) "Organizar com IA" (tópicos e tarefas).
@@ -49,6 +49,7 @@ A referência visual é o **Notas da Apple** (pedido do usuário): lista à esqu
 - **AC-007-03** _Quando_ copio uma nota e colo em outro app, _então_ o texto chega completo, com as quebras de linha.
 - **AC-007-04** _Quando_ saio da página no meio de uma edição, _então_ nada é perdido ao voltar.
 - **AC-007-05** _Dada_ uma nota criada ontem, _quando_ a edito hoje, _então_ ela continua em "Ontem", e o topo mostra o dia da criação e o da edição.
+- **AC-007-07** _Dado_ que o banco recusa uma gravação, _quando_ clico em outra nota ou saio da página, _então_ o texto digitado não se perde: ele continua na tela (ou volta com a página) e é salvo quando o banco aceita.
 - **AC-007-06** _Quando_ excluo uma nota e clico em Desfazer em até 5 s, _então_ ela volta com o texto, a data e a fixação de antes.
 
 ## Casos de borda

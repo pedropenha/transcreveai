@@ -252,7 +252,7 @@ impl HandyKeysState {
                     }
                 }
             }
-            if insertion_spacing::clicked_outside_app() {
+            if insertion_spacing::clicked_away() {
                 insertion_spacing::note_edit();
             }
             if listener_dead {

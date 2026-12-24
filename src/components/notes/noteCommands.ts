@@ -3,6 +3,7 @@ import {
   type CommandError,
   type CommandErrorCode,
   type NoteDetail,
+  type NoteDictationStatus,
   type NoteSummary,
   type Result,
 } from "@/bindings";
@@ -37,5 +38,7 @@ export const noteCommands = {
   delete: (id: string): Promise<NoteDetail> => dataOf(commands.noteDelete(id)),
   restore: (note: NoteDetail): Promise<NoteSummary> =>
     dataOf(commands.noteRestore(note)),
+  dictationStatus: (): Promise<NoteDictationStatus> =>
+    dataOf(commands.noteDictationStatus()),
   toggleDictation: (): Promise<null> => dataOf(commands.noteToggleDictation()),
 };

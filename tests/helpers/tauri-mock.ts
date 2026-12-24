@@ -79,6 +79,7 @@ export const DEFAULT_HANDLERS: CommandHandlers = {
   history_app_icon: null,
   get_filler_words: [],
   notes_list: [],
+  note_dictation_status: "idle",
   set_filler_words: null,
   reset_filler_words: null,
   "plugin:os|locale": "en-US",

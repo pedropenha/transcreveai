@@ -324,15 +324,29 @@ pub(super) fn filter_spans(spans: &[PhantomSpan], samples: &[f32], sample_rate: 
 
 /// Acrescenta um segmento do motor ao texto. O motor nem sempre abre o segmento
 /// com espaço: sem o separador, a última palavra de um gruda na primeira do
-/// seguinte ("baixarPerfeito").
+/// seguinte ("baixarPerfeito"). Pontuação de fechamento e escritas sem espaço
+/// entre palavras ("你好" + "世界") continuam juntas.
 fn push_segment(text: &mut String, segment: &str) {
-    let glued = !text.is_empty()
-        && !text.ends_with(char::is_whitespace)
-        && !segment.starts_with(char::is_whitespace);
-    if glued {
+    let needs_space = match (text.chars().last(), segment.chars().next()) {
+        (Some(before), Some(after)) => {
+            !before.is_whitespace()
+                && !after.is_whitespace()
+                && !matches!(after, ',' | '.' | ';' | ':' | '!' | '?' | '…' | ')')
+                && !(is_cjk(before) && is_cjk(after))
+        }
+        _ => false,
+    };
+    if needs_space {
         text.push(' ');
     }
     text.push_str(segment);
+}
+
+/// Primeiro caractere dos blocos CJK.
+const FIRST_CJK_CHAR: u32 = 0x2E80;
+
+fn is_cjk(c: char) -> bool {
+    c as u32 >= FIRST_CJK_CHAR
 }
 
 /// FR-014-12: o texto final do streaming com os segmentos separados, como no
@@ -370,6 +384,20 @@ mod tests {
             filter_spans(&spans, &speech, 16_000),
             "para você poder abrir Combinado. Tá bom."
         );
+    }
+
+    #[test]
+    fn segments_join_without_spaces_where_none_belong() {
+        for (segments, expected) in [
+            (["oi", "."], "oi."),
+            (["você vem", "? Sim"], "você vem? Sim"),
+            (["你好", "世界"], "你好世界"),
+            (["ok", "世界"], "ok 世界"),
+            (["", "oi"], "oi"),
+        ] {
+            let full = segments.concat();
+            assert_eq!(separate_segments(full, segments), expected);
+        }
     }
 
     const SILENT: Option<f32> = Some(0.0);

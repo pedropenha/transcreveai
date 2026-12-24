@@ -17,7 +17,7 @@ import { formatKeyCombination } from "@/lib/utils/keyboard";
 import { copyToClipboard } from "../settings/history/clipboard";
 import { NoteCommandError, noteCommands } from "./noteCommands";
 import { NoteEditor } from "./NoteEditor";
-import { NotesList } from "./NotesList";
+import { NotesList, noteRowId } from "./NotesList";
 import { groupNotes, noteAt, type NoteRecording } from "./notesView";
 import { useNoteRecording } from "./useNoteRecording";
 import { useNotesList } from "./useNotesList";
@@ -28,6 +28,7 @@ import "./notes.css";
 const SEARCH_DEBOUNCE_MS = 80;
 /** FR-007-08: how long a deletion can be undone. */
 const UNDO_MS = 5_000;
+const SAVE_ERROR_TOAST = "note-save-error";
 
 function useDebounced(value: string, delayMs: number): string {
   const [debounced, setDebounced] = useState(value);
@@ -53,6 +54,8 @@ export const NotesPage: React.FC = () => {
   const editorRef = useRef<HTMLDivElement>(null);
   const newNoteRef = useRef<HTMLButtonElement>(null);
   const wasOpenedRef = useRef(false);
+  /** The user, or a voice note, already chose what the editor shows. */
+  const wasPickedRef = useRef(false);
 
   const copy = useCallback(
     async (text: string) => {
@@ -62,34 +65,47 @@ export const NotesPage: React.FC = () => {
     [t],
   );
   const current = useOpenNote({
-    onSaved: list.put,
+    onSaved: (saved) => {
+      toast.dismiss(SAVE_ERROR_TOAST);
+      list.put(saved);
+    },
+    onBlankRemoved: list.remove,
+    // Stays until the text is stored: it is the way to not lose it.
     onSaveError: (body) =>
       toast.error(t("notes.saveError"), {
-        id: "note-save-error",
+        id: SAVE_ERROR_TOAST,
+        duration: Infinity,
         action: { label: t("notes.copy"), onClick: () => void copy(body) },
       }),
     onOpenError: () => toast.error(t("notes.openError")),
   });
-  const { open, startDraft, close, flush, discard, patch, text } = current;
+  const { open, startDraft, recover, closeDeleted, flush, patch, text } =
+    current;
   const { notes, isLoaded, refresh, put, remove } = list;
   const groups = useMemo(() => groupNotes(notes, now), [notes, now]);
 
-  // The page opens on the newest note.
+  // The page opens on the newest note, or on the text it could not store the
+  // last time it was closed.
   useEffect(() => {
     if (!isLoaded || wasOpenedRef.current) return;
     wasOpenedRef.current = true;
-    if (notes[0]) void open(notes[0].id);
-  }, [isLoaded, notes, open]);
+    const newest = notes[0];
+    void recover().then((isRecovered) => {
+      if (!isRecovered && newest && !wasPickedRef.current) open(newest.id);
+    });
+  }, [isLoaded, notes, open, recover]);
 
   // A voice note was saved. Whoever is typing here keeps their note open.
   useEffect(() => {
     const unlisten = listen<{ note_id: string }>(
       "notes://changed",
       ({ payload }) => {
-        const isTyping =
-          document.hasFocus() && document.activeElement === editorRef.current;
+        const isInEditor = document.activeElement === editorRef.current;
+        const isTyping = isInEditor && document.hasFocus();
         if (!isTyping) {
-          wasOpenedRef.current = true;
+          // Coming back to this window must not type into the voice note.
+          if (isInEditor) editorRef.current?.blur();
+          wasPickedRef.current = true;
           setSearch("");
           setPane("note");
           void open(payload.note_id);
@@ -101,23 +117,38 @@ export const NotesPage: React.FC = () => {
   }, [open, refresh]);
 
   const select = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      wasPickedRef.current = true;
       setPane("note");
-      void open(id);
+      await open(id);
+      // In a narrow window the row just clicked is gone, and the focus too.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) {
+          editorRef.current?.focus();
+        }
+      });
     },
     [open],
   );
 
-  const newNote = () => {
+  const backToList = () => {
+    setPane("list");
+    requestAnimationFrame(() => {
+      const id = current.selectedId;
+      const row = id === null ? null : document.getElementById(noteRowId(id));
+      (row ?? newNoteRef.current)?.focus();
+    });
+  };
+
+  const newNote = async () => {
     const isBlankDraft =
-      current.note !== null &&
-      current.selectedId === null &&
-      text().trim() === "";
-    if (!isBlankDraft) startDraft();
-    wasOpenedRef.current = true;
+      current.note !== null && current.note.id === null && text().trim() === "";
+    wasPickedRef.current = true;
     setSearch("");
     setPane("note");
-    requestAnimationFrame(() => editorRef.current?.focus());
+    if (isBlankDraft || (await startDraft())) {
+      requestAnimationFrame(() => editorRef.current?.focus());
+    }
   };
 
   /** Run an action of the page, saying `errorKey` when it does not work. */
@@ -132,10 +163,10 @@ export const NotesPage: React.FC = () => {
   };
 
   const togglePin = async () => {
-    const id = current.selectedId;
-    if (id === null || current.note === null) return;
+    const { note } = current;
+    if (note === null || note.id === null) return;
     await flush();
-    const saved = await noteCommands.setPinned(id, !current.note.pinned);
+    const saved = await noteCommands.setPinned(note.id, !note.pinned);
     patch(saved);
     put(saved);
   };
@@ -147,20 +178,20 @@ export const NotesPage: React.FC = () => {
   };
 
   const deleteNote = async () => {
-    const id = current.selectedId;
+    const id = current.note?.id ?? null;
     if (id === null) return;
     const neighbour = noteAt(groups, id, 1) ?? noteAt(groups, id, -1);
-    // The undo gives back the text on the screen, so save it first.
     await flush();
-    const deleted = await noteCommands.delete(id);
-    await discard();
+    // The undo gives back the text on the screen, even one that could not be
+    // stored.
+    const body = text();
+    const deleted = { ...(await noteCommands.delete(id)), body };
     remove(id);
-    setPane("list");
-    if (neighbour === null) {
-      close();
-      newNoteRef.current?.focus();
-    } else {
-      void open(neighbour);
+    if (await closeDeleted(id)) {
+      toast.dismiss(SAVE_ERROR_TOAST);
+      setPane("list");
+      if (neighbour === null) newNoteRef.current?.focus();
+      else void open(neighbour);
     }
     toast(t("notes.deleted"), {
       duration: UNDO_MS,
@@ -187,7 +218,7 @@ export const NotesPage: React.FC = () => {
             className="icon-button"
             aria-label={t("notes.new")}
             title={t("notes.new")}
-            onClick={newNote}
+            onClick={() => void newNote()}
           >
             <SquarePen width={17} height={17} aria-hidden="true" />
           </button>
@@ -229,7 +260,7 @@ export const NotesPage: React.FC = () => {
               selectedId={current.selectedId}
               now={now}
               locale={i18n.language}
-              onSelect={select}
+              onSelect={(id) => void select(id)}
             />
           )}
         </div>
@@ -237,18 +268,21 @@ export const NotesPage: React.FC = () => {
       {current.note ? (
         <NoteEditor
           note={current.note}
-          isStored={current.selectedId !== null}
+          isLeaving={current.selectedId !== current.note.id}
           locale={i18n.language}
           editorRef={editorRef}
           onEdit={current.edit}
           onLeave={() => void flush()}
-          onBack={() => setPane("list")}
+          onBack={backToList}
           onTogglePin={() => void attempt("notes.saveError", togglePin)}
           onCopy={() => void copy(text())}
           onDelete={() => void attempt("notes.deleteError", deleteNote)}
         />
       ) : (
-        <Welcome onNew={newNote} isVisible={isLoaded && !list.hasError} />
+        <Welcome
+          onNew={() => void newNote()}
+          isVisible={isLoaded && !list.hasError && current.selectedId === null}
+        />
       )}
     </main>
   );

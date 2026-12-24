@@ -1286,7 +1286,8 @@
     "openNotes": "Open notes",
     "noteSaved": "Note saved",
     "noteSaveFailed": "The note was not saved",
-    "noteSaveFailedHint": "What you said is in the dictation history, on the Home screen."
+    "noteSaveFailedHint": "What you said is kept. Try again, or open Notes later: it is saved by itself.",
+    "retryNoteSave": "Try again"
   },
   "notes": {
     "new": "New note",
@@ -1321,7 +1322,7 @@
     "undo": "Undo",
     "deleteError": "The note could not be deleted",
     "restoreError": "The note could not be brought back",
-    "saveError": "The note was not saved. Copy the text so you don't lose it.",
+    "saveError": "The note is not saved yet. The app keeps trying; copy the text if you need it.",
     "editedAt": "Edited on {{date}}",
     "text": "Note text",
     "placeholder": "Write or dictate",

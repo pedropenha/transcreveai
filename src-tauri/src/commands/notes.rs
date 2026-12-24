@@ -6,6 +6,9 @@
 
 use chrono::Utc;
 use rusqlite::Connection;
+use serde::Serialize;
+use specta::Type;
+use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
@@ -13,6 +16,7 @@ use super::{CommandError, CommandErrorCode, CommandResult};
 use crate::db::notes::{
     title_from_body, Note, NoteDetail, NoteRepository, NoteSummary, SqliteNoteRepository,
 };
+use crate::managers::audio::AudioRecordingManager;
 use crate::meeting::session::open_session_db;
 use crate::voice_notes::VOICE_NOTE_BINDING;
 
@@ -140,10 +144,37 @@ fn can_toggle_voice_note(active_binding: Option<&str>) -> bool {
     active_binding.is_none_or(|binding| binding == VOICE_NOTE_BINDING)
 }
 
+/// What the page's microphone shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum NoteDictationStatus {
+    Idle,
+    Recording,
+    Processing,
+}
+
+fn dictation_status(active_binding: Option<&str>, is_recording: bool) -> NoteDictationStatus {
+    match (active_binding, is_recording) {
+        (Some(VOICE_NOTE_BINDING), true) => NoteDictationStatus::Recording,
+        (Some(VOICE_NOTE_BINDING), false) => NoteDictationStatus::Processing,
+        _ => NoteDictationStatus::Idle,
+    }
+}
+
+fn active_binding(app: &AppHandle) -> Option<String> {
+    app.try_state::<crate::TranscriptionCoordinator>()
+        .and_then(|coordinator| coordinator.active_session())
+        .map(|session| session.binding_id)
+}
+
 /// Notes by creation date, newest first; `query` filters by title and text.
 #[tauri::command]
 #[specta::specta]
 pub async fn notes_list(app: AppHandle, query: String) -> CommandResult<Vec<NoteSummary>> {
+    // A voice note the database refused gets another chance before the list.
+    if let Err(e) = crate::voice_notes::save_unsaved(&app) {
+        log::warn!("Voice notes still waiting to be saved: {e}");
+    }
     list(&open_session_db(&app)?, &query)
 }
 
@@ -188,7 +219,9 @@ pub async fn note_delete(app: AppHandle, id: String) -> CommandResult<NoteDetail
 #[tauri::command]
 #[specta::specta]
 pub async fn note_restore(app: AppHandle, note: NoteDetail) -> CommandResult<NoteSummary> {
-    restore(&open_session_db(&app)?, note)
+    let restored = restore(&open_session_db(&app)?, note)?;
+    crate::voice_notes::announce_change(&app, &restored.id);
+    Ok(restored)
 }
 
 /// The page's microphone button (FR-007-12): same edge as the "voice note"
@@ -196,10 +229,7 @@ pub async fn note_restore(app: AppHandle, note: NoteDetail) -> CommandResult<Not
 #[tauri::command]
 #[specta::specta]
 pub fn note_toggle_dictation(app: AppHandle) -> CommandResult<()> {
-    let active = app
-        .try_state::<crate::TranscriptionCoordinator>()
-        .and_then(|coordinator| coordinator.active_session());
-    if !can_toggle_voice_note(active.as_ref().map(|session| session.binding_id.as_str())) {
+    if !can_toggle_voice_note(active_binding(&app).as_deref()) {
         return Err(CommandError::new(
             CommandErrorCode::Busy,
             "Another dictation is in progress",
@@ -207,6 +237,27 @@ pub fn note_toggle_dictation(app: AppHandle) -> CommandResult<()> {
     }
     crate::signal_handle::send_transcription_input(&app, VOICE_NOTE_BINDING, "NotesPage");
     Ok(())
+}
+
+/// State of the page's microphone when the page opens in the middle of a voice
+/// note; later changes arrive as `session://state`.
+#[tauri::command]
+#[specta::specta]
+pub fn note_dictation_status(app: AppHandle) -> CommandResult<NoteDictationStatus> {
+    let is_recording = app
+        .try_state::<Arc<AudioRecordingManager>>()
+        .is_some_and(|audio| audio.is_recording());
+    Ok(dictation_status(
+        active_binding(&app).as_deref(),
+        is_recording,
+    ))
+}
+
+/// "Tentar de novo" in the notice of a voice note that was not saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn note_retry_unsaved(app: AppHandle) -> CommandResult<()> {
+    crate::voice_notes::retry_unsaved(&app).map_err(save_error)
 }
 
 #[cfg(test)]
@@ -357,6 +408,15 @@ mod tests {
         let pinned = set_pinned(&conn, &created.id, true).expect("pin");
         assert!(pinned.pinned);
         assert_eq!(pinned.updated_at, created.updated_at);
+    }
+
+    #[test]
+    fn microphone_shows_only_voice_notes() {
+        use NoteDictationStatus::{Idle, Processing, Recording};
+        assert_eq!(dictation_status(Some("voice_note"), true), Recording);
+        assert_eq!(dictation_status(Some("voice_note"), false), Processing);
+        assert_eq!(dictation_status(Some("transcribe"), true), Idle);
+        assert_eq!(dictation_status(None, false), Idle);
     }
 
     #[test]

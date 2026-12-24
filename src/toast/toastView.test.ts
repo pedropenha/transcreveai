@@ -220,6 +220,7 @@ assert.equal(
 const noteSaved = noticeActionFor("open_notes");
 assert.equal(noteSaved?.command, "show_main_window_command");
 assert.equal(noteSaved?.navigateSection, "notes");
+assert.equal(noticeActionFor("retry_note_save")?.command, "note_retry_unsaved");
 const noteNotice = (kind: string): ToastStateEvent => ({
   collapsed: false,
   detection: null,
