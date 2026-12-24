@@ -1140,6 +1140,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::meeting_rules::meeting_rule_add,
             commands::meeting_rules::meeting_rule_set_action,
             commands::meeting_rules::meeting_rule_delete,
+            commands::meeting_settings::meeting_settings_update,
             commands::notes::notes_list,
             commands::notes::note_get,
             commands::notes::note_create,

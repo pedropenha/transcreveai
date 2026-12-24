@@ -288,7 +288,7 @@ Aprovada pelo usuário em 2026-12-24. Exceção à paridade com o Wispr Flow: [A
 Itens que as specs pedem e que não tinham tarefa própria, ou cuja tarefa foi marcada como pronta sem estar completa. Detalhes em [levantamento-pendencias.md](../docs/research/levantamento-pendencias.md).
 
 - [x] **T-130** **Exigir HTTPS no provedor personalizado**, exceto para servidor local. Validar ao salvar e antes de enviar, para cobrir endereços já gravados. Passa por `ecc:security-reviewer`. — Refs: FR-011-06; AC-011-06
-- [ ] **T-131** **Tela de configurações de reunião.** Ligar e desligar a detecção, listar e apagar regras por app, início e fim automáticos, duração máxima. Completa T-061, T-064 e T-069. — Refs: FR-008-15, FR-009-08
+- [x] **T-131** **Tela de configurações de reunião.** Ligar e desligar a detecção, listar e apagar regras por app, início e fim automáticos, duração máxima. Completa T-061, T-064 e T-069. — Refs: FR-008-15, FR-009-08
 - [ ] **T-132** **CI verde.** Catraca de dívida, assinatura no build de teste do macOS e os dois testes de tela desatualizados (`flowbar.spec.ts`, `toast.spec.ts`). — Refs: ADR-0001
 - [ ] **T-133** **Exclusão automática do áudio de reuniões**, com aviso antes de apagar gravações que já existem. — Refs: data-model.md
 - [ ] **T-134** **Recuperar o atalho sozinho** quando o hook morrer de vez, e avisar o usuário se não conseguir. — Refs: F002

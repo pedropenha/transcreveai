@@ -47,6 +47,10 @@ for (const category of SETTINGS_CATEGORIES) {
   assert.ok(pages.every((entry) => categoryOf(entry.id) === category));
 }
 assert.deepEqual(
+  pagesOf("usage").map((entry) => entry.slug),
+  ["general", "shortcuts", "audio", "meetings"],
+);
+assert.deepEqual(
   pagesOf("transcription").map((entry) => entry.slug),
   ["models", "languages"],
 );

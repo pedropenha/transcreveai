@@ -2011,6 +2011,14 @@ async meetingRuleDelete(id: string) : Promise<Result<null, CommandError>> {
     else return { status: "error", error: e  as any };
 }
 },
+async meetingSettingsUpdate(patch: MeetingSettingsPatch) : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("meeting_settings_update", { patch }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Notes by creation date, newest first; `query` filters by title and text.
  */
@@ -3304,6 +3312,10 @@ is_final: boolean;
  * `system` rows or on markers themselves.
  */
 excluded: boolean }
+/**
+ * The preferences to change; an absent one stays as it is.
+ */
+export type MeetingSettingsPatch = { meeting_detection_enabled?: boolean | null; detect_any_call_enabled?: boolean | null; meeting_auto_start?: boolean | null; meeting_auto_stop?: boolean | null; meeting_toast_position?: ToastPosition | null; meeting_toast_sound?: boolean | null; meeting_max_minutes?: number | null; meeting_silence_checkin_enabled?: boolean | null; meeting_live_transcript_enabled?: boolean | null; meeting_consent_reminder?: boolean | null }
 /**
  * `meeting://state` payload (contracts.md §5).
  */

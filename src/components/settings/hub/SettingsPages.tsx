@@ -39,6 +39,7 @@ import { RecordingBuffer } from "../debug/RecordingBuffer";
 import { SessionLimits } from "../SessionLimits";
 import { TranslatedDictationSettings } from "../TranslatedDictationSettings";
 import type { SettingsPage } from "./settingsNav";
+import { MeetingSettings } from "../meetings/MeetingSettings";
 import { ConnectorSettings } from "../connectors/ConnectorSettings";
 
 const GeneralPage: React.FC = () => {
@@ -220,6 +221,7 @@ const PAGES: Record<SettingsPage, React.FC> = {
   "usage/general": GeneralPage,
   "usage/shortcuts": ShortcutsPage,
   "usage/audio": AudioPage,
+  "usage/meetings": MeetingSettings,
   "transcription/models": ModelsSettings,
   "transcription/languages": LanguagesPage,
   "intelligence/summaries": SummariesPage,

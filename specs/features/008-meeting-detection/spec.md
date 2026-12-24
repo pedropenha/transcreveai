@@ -66,7 +66,7 @@ Na **v1** o conjunto embutido é **Zoom, Teams, Meet (navegador) e Webex** (ADR-
 
 - **FR-008-13** "Iniciar automaticamente" (global ou por regra `auto_start`): inicia a gravação sem perguntar e mostra toast "Gravando · <App>" com botão "Parar".
 - **FR-008-14** Auto-stop (padrão ligado): no fim da reunião (FR-008-04), se a gravação foi iniciada por detecção ou pertence àquele app, mostrar toast "A reunião terminou — finalizando em 15 s" com **"Continuar gravando"**; sem ação, encerra (F009).
-- **FR-008-15** Configurações: Detectar reuniões (on/off) · Detectar qualquer chamada · Iniciar automaticamente · Auto-stop · Posição do toast · Lista de regras por app (ask / auto / ignore) com adicionar/editar/remover.
+- **FR-008-15** Configurações: Detectar reuniões (on/off) · Detectar qualquer chamada · Iniciar automaticamente · Auto-stop · Posição do toast · Lista de regras por app (ask / auto / ignore) com adicionar/editar/remover. A lista mostra **uma linha por app**: as regras de fábrica com o mesmo nome (o detector tem uma por programa) mudam juntas e não podem ser removidas, só silenciadas. Para um navegador, a regra exige um trecho do título da janela, digitado como texto comum.
 
 ## Requisitos não funcionais
 

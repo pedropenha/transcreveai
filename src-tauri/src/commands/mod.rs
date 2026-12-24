@@ -9,6 +9,7 @@ pub mod history;
 pub mod llm;
 pub mod meeting;
 pub mod meeting_rules;
+pub mod meeting_settings;
 pub mod models;
 pub mod notes;
 pub mod secrets;

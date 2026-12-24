@@ -1021,7 +1021,86 @@
       },
       "saveFailed": "Não foi possível salvar o modelo de tradução. Tente novamente.",
       "downloadFailed": "Não foi possível baixar ou cancelar o modelo. Tente novamente em Modelos."
-    }
+    },
+    "meetingSettings": {
+      "groups": {
+        "detection": "Detecção",
+        "recording": "Gravação"
+      },
+      "meeting_detection_enabled": {
+        "title": "Detectar reuniões",
+        "description": "Avisa quando uma reunião começa no Zoom, Teams, Google Meet, Webex ou nos apps que você adicionar. Nenhum áudio é ouvido para isso."
+      },
+      "detect_any_call_enabled": {
+        "title": "Detectar qualquer chamada",
+        "description": "Avisa também quando outro app usa o microfone por mais de 10 segundos."
+      },
+      "meeting_auto_start": {
+        "title": "Gravar sem perguntar",
+        "description": "Começa a gravar assim que uma reunião é detectada. Avise os participantes."
+      },
+      "meeting_auto_stop": {
+        "title": "Parar quando a reunião acabar",
+        "description": "Mostra um aviso e encerra a gravação 15 segundos depois do fim da reunião."
+      },
+      "meeting_toast_position": {
+        "title": "Lugar do aviso",
+        "description": "Onde o aviso de reunião aparece na tela.",
+        "options": {
+          "above_flowbar": "Acima da Flow Bar",
+          "bottom_right": "Canto inferior direito"
+        }
+      },
+      "meeting_toast_sound": {
+        "title": "Som no aviso",
+        "description": "Toca um som quando o aviso de reunião aparece."
+      },
+      "meeting_max_minutes": {
+        "title": "Duração máxima",
+        "description": "A gravação para sozinha neste limite. O app avisa 5 minutos antes e deixa estender.",
+        "minutes": "{{value}} minutos",
+        "hours_one": "{{count}} hora",
+        "hours_other": "{{count}} horas"
+      },
+      "meeting_silence_checkin_enabled": {
+        "title": "Perguntar depois de muito silêncio",
+        "description": "Depois de 10 minutos sem ninguém falar, pergunta se a reunião continua. Sem resposta em 2 minutos, encerra."
+      },
+      "meeting_live_transcript_enabled": {
+        "title": "Transcrever durante a reunião",
+        "description": "Mostra o texto enquanto as pessoas falam. Desligado, a transcrição é feita no fim."
+      },
+      "meeting_consent_reminder": {
+        "title": "Lembrar de avisar os participantes",
+        "description": "Mostra, a cada gravação, um lembrete com um texto pronto para colar na conversa da reunião."
+      },
+      "rules": {
+        "title": "Regras por app",
+        "description": "O que fazer quando cada app começa uma reunião.",
+        "actions": {
+          "ask": "Perguntar",
+          "auto_start": "Gravar sem perguntar",
+          "ignore": "Nunca perguntar"
+        },
+        "mixed": "Varia por programa",
+        "titleHas": "título com “{{text}}”",
+        "remove": "Remover a regra de {{app}}",
+        "loadError": "Não foi possível carregar as regras.",
+        "saveError": "Não foi possível mudar a regra. Tente de novo.",
+        "browserNeedsTitle": "Para um navegador, preencha também o título da janela da reunião.",
+        "form": {
+          "heading": "Adicionar app",
+          "program": "Programa",
+          "name": "Nome no aviso",
+          "namePlaceholder": "O mesmo do programa",
+          "windowTitle": "Título da janela contém",
+          "windowTitlePlaceholder": "Só para sites no navegador",
+          "action": "O que fazer",
+          "add": "Adicionar"
+        }
+      }
+    },
+    "saveFailed": "Não foi possível salvar a mudança. Tente de novo."
   },
   "footer": {
     "checkingUpdates": "Verificando atualizações...",
@@ -1444,6 +1523,10 @@
       "audio": {
         "title": "Microfone e sons",
         "description": "Dispositivo de entrada, nível e os sons que confirmam início e fim."
+      },
+      "meetings": {
+        "title": "Reuniões",
+        "description": "Quando o app percebe uma reunião, o que ele faz e como grava."
       },
       "models": {
         "title": "Modelos",

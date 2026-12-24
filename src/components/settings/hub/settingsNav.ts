@@ -17,6 +17,7 @@ export const SETTINGS_PAGES = [
   "usage/general",
   "usage/shortcuts",
   "usage/audio",
+  "usage/meetings",
   "transcription/models",
   "transcription/languages",
   "intelligence/summaries",

@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -33,6 +34,7 @@ const PAGE_ICONS: Record<SettingsPage, LucideIcon> = {
   "usage/general": SlidersHorizontal,
   "usage/shortcuts": Keyboard,
   "usage/audio": Mic,
+  "usage/meetings": Users,
   "transcription/models": Cpu,
   "transcription/languages": Globe,
   "intelligence/summaries": FileText,

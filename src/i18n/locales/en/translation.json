@@ -1021,7 +1021,86 @@
       },
       "saveFailed": "Could not save the translation model. Try again.",
       "downloadFailed": "Could not download or cancel the model. Try again in Models."
-    }
+    },
+    "meetingSettings": {
+      "groups": {
+        "detection": "Detection",
+        "recording": "Recording"
+      },
+      "meeting_detection_enabled": {
+        "title": "Detect meetings",
+        "description": "Lets you know when a meeting starts in Zoom, Teams, Google Meet, Webex or the apps you add. No audio is listened to for this."
+      },
+      "detect_any_call_enabled": {
+        "title": "Detect any call",
+        "description": "Also lets you know when another app uses the microphone for more than 10 seconds."
+      },
+      "meeting_auto_start": {
+        "title": "Record without asking",
+        "description": "Starts recording as soon as a meeting is detected. Let the participants know."
+      },
+      "meeting_auto_stop": {
+        "title": "Stop when the meeting ends",
+        "description": "Shows a notice and ends the recording 15 seconds after the meeting is over."
+      },
+      "meeting_toast_position": {
+        "title": "Notice position",
+        "description": "Where the meeting notice shows up on the screen.",
+        "options": {
+          "above_flowbar": "Above the Flow Bar",
+          "bottom_right": "Bottom right corner"
+        }
+      },
+      "meeting_toast_sound": {
+        "title": "Notice sound",
+        "description": "Plays a sound when the meeting notice shows up."
+      },
+      "meeting_max_minutes": {
+        "title": "Maximum length",
+        "description": "The recording stops by itself at this limit. The app warns 5 minutes before and lets you extend it.",
+        "minutes": "{{value}} minutes",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours"
+      },
+      "meeting_silence_checkin_enabled": {
+        "title": "Ask after a long silence",
+        "description": "After 10 minutes with nobody speaking, asks whether the meeting is still on. With no answer in 2 minutes, it ends."
+      },
+      "meeting_live_transcript_enabled": {
+        "title": "Transcribe during the meeting",
+        "description": "Shows the text while people speak. When off, the transcription is made at the end."
+      },
+      "meeting_consent_reminder": {
+        "title": "Remind me to tell the participants",
+        "description": "On every recording, shows a reminder with a text ready to paste in the meeting chat."
+      },
+      "rules": {
+        "title": "Rules by app",
+        "description": "What to do when each app starts a meeting.",
+        "actions": {
+          "ask": "Ask",
+          "auto_start": "Record without asking",
+          "ignore": "Never ask"
+        },
+        "mixed": "Varies by program",
+        "titleHas": "title with “{{text}}”",
+        "remove": "Remove the rule for {{app}}",
+        "loadError": "The rules could not be loaded.",
+        "saveError": "The rule could not be changed. Try again.",
+        "browserNeedsTitle": "For a browser, also fill in the title of the meeting window.",
+        "form": {
+          "heading": "Add an app",
+          "program": "Program",
+          "name": "Name in the notice",
+          "namePlaceholder": "Same as the program",
+          "windowTitle": "Window title contains",
+          "windowTitlePlaceholder": "Only for sites in a browser",
+          "action": "What to do",
+          "add": "Add"
+        }
+      }
+    },
+    "saveFailed": "The change could not be saved. Try again."
   },
   "footer": {
     "checkingUpdates": "Checking for updates...",
@@ -1444,6 +1523,10 @@
       "audio": {
         "title": "Microphone & sounds",
         "description": "Input device, level and the sounds that confirm start and stop."
+      },
+      "meetings": {
+        "title": "Meetings",
+        "description": "When the app notices a meeting, what it does and how it records."
       },
       "models": {
         "title": "Models",
