@@ -344,11 +344,6 @@
         "filterName": "Model file",
         "success": "{{modelName}} imported successfully.\nSHA-256: {{sha256}}"
       },
-      "where": {
-        "label": "Where to transcribe",
-        "local": "On this computer",
-        "api": "API with your own key"
-      },
       "inUse": "In use",
       "catalog": "Models",
       "catalogNote": "Fit labels come from hardware detection. Deleting a downloaded model is in the trash button on its row.",
@@ -1406,10 +1401,6 @@
         "title": "Languages",
         "description": "The language you dictate in and what the active model supports."
       },
-      "api": {
-        "title": "API with your own key",
-        "description": "Transcribe in the cloud with a key of your own (coming in v1.1)."
-      },
       "summaries": {
         "title": "Meeting summaries",
         "description": "Which provider writes the summary after a meeting. Without one, meetings keep transcript and notes only."
@@ -1434,15 +1425,6 @@
         "title": "Advanced",
         "description": "Text insertion, performance and diagnostics."
       }
-    },
-    "api": {
-      "cardTitle": "Transcribe in the cloud",
-      "cardBody": "Used only when you choose API above. The key will live in the OS keychain, never in a file.",
-      "provider": "Provider",
-      "model": "Model",
-      "key": "API key",
-      "vault": "Stored in the OS keychain once this ships.",
-      "summaryNote": "Meeting summaries use their own key, under Intelligence → Meeting summaries."
     },
     "languages": {
       "supportedBy": "Languages supported by {{model}}"

@@ -1,7 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { type } from "@tauri-apps/plugin-os";
-import { Info, KeyRound, Lock } from "lucide-react";
+import { Info } from "lucide-react";
 import { useSettings } from "@/hooks/useSettings";
 import { useModelStore } from "@/stores/modelStore";
 import { getLanguageLabel } from "@/lib/constants/languages";
@@ -125,58 +125,6 @@ const LanguagesPage: React.FC = () => {
   );
 };
 
-/** Product names shown in the disabled preview (not translatable). */
-const API_PREVIEW = { provider: "OpenAI", model: "gpt-4o-transcribe" } as const;
-
-/** Transcription through an API key (F003): v1.1+, shown disabled. */
-const ApiPage: React.FC = () => {
-  const { t } = useTranslation();
-  return (
-    <div className="st-stack">
-      <div className="st-api-card" data-testid="api-card">
-        <div className="st-api-head">
-          <span className="st-api-icon" aria-hidden="true">
-            <KeyRound width={18} height={18} />
-          </span>
-          <div>
-            <b>{t("settingsHub.api.cardTitle")}</b>
-            <p>{t("settingsHub.api.cardBody")}</p>
-          </div>
-          <span className="st-chip st-chip-sm" data-tone="outline">
-            {t("settingsHub.soon")}
-          </span>
-        </div>
-        <div className="st-api-grid">
-          <label>
-            <span>{t("settingsHub.api.provider")}</span>
-            <select disabled>
-              <option>{API_PREVIEW.provider}</option>
-            </select>
-          </label>
-          <label>
-            <span>{t("settingsHub.api.model")}</span>
-            <select disabled>
-              <option>{API_PREVIEW.model}</option>
-            </select>
-          </label>
-        </div>
-        <label>
-          <span>{t("settingsHub.api.key")}</span>
-          <input type="password" name="api-key" autoComplete="off" disabled />
-        </label>
-        <p className="st-vault">
-          <Lock width={13} height={13} aria-hidden="true" />
-          {t("settingsHub.api.vault")}
-        </p>
-      </div>
-      <p className="st-note">
-        <Info width={13} height={13} aria-hidden="true" />
-        {t("settingsHub.api.summaryNote")}
-      </p>
-    </div>
-  );
-};
-
 const SummariesPage: React.FC = () => {
   const { t } = useTranslation();
   return (
@@ -273,7 +221,6 @@ const PAGES: Record<SettingsPage, React.FC> = {
   "usage/audio": AudioPage,
   "transcription/models": ModelsSettings,
   "transcription/languages": LanguagesPage,
-  "transcription/api": ApiPage,
   "intelligence/summaries": SummariesPage,
   "intelligence/assistant": AssistantPage,
   "intelligence/connectors": ConnectorSettings,

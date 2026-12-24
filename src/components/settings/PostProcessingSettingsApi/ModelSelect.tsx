@@ -38,7 +38,7 @@ export const ModelSelect: React.FC<ModelSelectProps> = React.memo(
 
     return (
       <Select
-        ariaLabel={t("settingsHub.api.model")}
+        ariaLabel={t("settings.postProcessing.api.model.title")}
         className={computedClassName}
         value={value || null}
         options={options}

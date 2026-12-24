@@ -116,7 +116,6 @@ test.describe("Settings sub-navigation", () => {
       "Microphone & sounds",
       "Models",
       "Languages",
-      "API with your own key",
       "Meeting summaries",
       "Assistant",
       "System",
@@ -330,24 +329,5 @@ test.describe("Transcription → Models", () => {
     await page.getByRole("button", { name: "All", exact: true }).click();
     await page.getByRole("searchbox").fill("moon");
     await expect(table.getByRole("row")).toHaveCount(2);
-  });
-
-  test("the API option is shown as v1.1+ and disabled", async ({ page }) => {
-    await openSettings(page);
-    await subnav(page)
-      .getByRole("button", { name: "Models", exact: true })
-      .click();
-    await expect(
-      page
-        .getByRole("group", { name: "Where to transcribe" })
-        .getByRole("button", { name: /API with your own key/ }),
-    ).toBeDisabled();
-
-    await subnav(page)
-      .getByRole("button", { name: "API with your own key" })
-      .click();
-    const card = page.getByTestId("api-card");
-    await expect(card).toContainText("v1.1+");
-    await expect(card.locator("input")).toBeDisabled();
   });
 });

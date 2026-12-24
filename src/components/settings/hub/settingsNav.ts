@@ -19,7 +19,6 @@ export const SETTINGS_PAGES = [
   "usage/audio",
   "transcription/models",
   "transcription/languages",
-  "transcription/api",
   "intelligence/summaries",
   "intelligence/assistant",
   "intelligence/connectors",

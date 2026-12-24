@@ -48,7 +48,7 @@ for (const category of SETTINGS_CATEGORIES) {
 }
 assert.deepEqual(
   pagesOf("transcription").map((entry) => entry.slug),
-  ["models", "languages", "api"],
+  ["models", "languages"],
 );
 assert.deepEqual(
   pagesOf("intelligence").map((entry) => entry.slug),
