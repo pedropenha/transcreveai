@@ -270,6 +270,10 @@
             "name": "Atalho de ditado traduzido",
             "description": "Traduzir somente esta gravação para inglês usando um modelo local compatível."
           },
+          "voice_note": {
+            "name": "Nota por voz",
+            "description": "Fale uma ideia e ela vira uma nota no app, sem escrever nada na janela em uso."
+          },
           "meeting_toggle": {
             "name": "Atalho de Reunião",
             "description": "Inicia ou para a captura de reunião (Notetaker) de qualquer lugar."
@@ -1111,7 +1115,9 @@
     "openMeetingTranscript": "Abrir transcrição da reunião",
     "translationListening": "Ouvindo para tradução em inglês",
     "translating": "Traduzindo para inglês",
-    "translationMode": "Tradução para inglês"
+    "translationMode": "Tradução para inglês",
+    "noteListening": "Ouvindo a nota",
+    "noteMode": "Nota por voz"
   },
   "assistant": {
     "title": "Assistente",
@@ -1200,7 +1206,53 @@
     "reconnectClaude": "Reconectar",
     "retryProcessing": "Tentar novamente",
     "openSettings": "Abrir configurações",
-    "copyNotice": "Copiar aviso"
+    "copyNotice": "Copiar aviso",
+    "openNotes": "Abrir notas",
+    "noteSaved": "Nota salva",
+    "noteSaveFailed": "A nota não foi salva",
+    "noteSaveFailedHint": "O que você falou está no histórico de ditados, na tela Início."
+  },
+  "notes": {
+    "new": "Nova nota",
+    "record": "Nota por voz",
+    "stop": "Parar e salvar",
+    "saving": "Salvando a nota…",
+    "busy": "Já há um ditado em andamento. Termine antes de gravar a nota.",
+    "recordError": "Não foi possível começar a gravar",
+    "search": "Buscar nas notas",
+    "empty": "Nenhuma nota ainda",
+    "noResults": "Nenhuma nota encontrada",
+    "loadError": "Não foi possível carregar as notas",
+    "openError": "Não foi possível abrir a nota",
+    "retry": "Tentar novamente",
+    "group": {
+      "pinned": "Fixadas",
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "last7": "7 dias anteriores",
+      "last30": "30 dias anteriores"
+    },
+    "untitled": "Nota sem texto",
+    "openNote": "Nota aberta",
+    "back": "Voltar para a lista",
+    "pin": "Fixar nota",
+    "unpin": "Desafixar nota",
+    "copy": "Copiar texto",
+    "copied": "Texto copiado",
+    "copyError": "Não foi possível copiar o texto",
+    "delete": "Excluir nota",
+    "deleted": "Nota excluída",
+    "undo": "Desfazer",
+    "deleteError": "Não foi possível excluir a nota",
+    "restoreError": "Não foi possível recuperar a nota",
+    "saveError": "A nota não foi salva. Copie o texto para não perdê-lo.",
+    "editedAt": "Editada em {{date}}",
+    "text": "Texto da nota",
+    "placeholder": "Escreva ou dite",
+    "welcomeTitle": "Fale, e a ideia fica aqui",
+    "welcomeBody": "Em qualquer janela, aperte {{shortcut}}, fale e aperte de novo. A nota aparece aqui com o dia em que foi feita.",
+    "welcomeNoShortcut": "Use o botão Nota por voz para gravar. A nota aparece aqui com o dia em que foi feita.",
+    "write": "Escrever uma nota"
   },
   "whatsNew": {
     "title": "Novidades no Transcreve.ai v{{version}}"

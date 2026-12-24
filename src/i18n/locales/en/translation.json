@@ -270,6 +270,10 @@
             "name": "Translate dictation hotkey",
             "description": "Translate only this recording into English using a compatible local model."
           },
+          "voice_note": {
+            "name": "Voice note",
+            "description": "Speak an idea and it becomes a note in the app, without typing anything in the window in use."
+          },
           "meeting_toggle": {
             "name": "Meeting Hotkey",
             "description": "Starts or stops meeting capture (Notetaker) from anywhere."
@@ -1187,7 +1191,9 @@
     "openMeetingTranscript": "Open meeting transcript",
     "translationListening": "Listening for English translation",
     "translating": "Translating into English",
-    "translationMode": "English translation"
+    "translationMode": "English translation",
+    "noteListening": "Listening to the note",
+    "noteMode": "Voice note"
   },
   "assistant": {
     "title": "Assistant",
@@ -1276,7 +1282,53 @@
     "reconnectClaude": "Reconnect",
     "retryProcessing": "Try again",
     "openSettings": "Open settings",
-    "copyNotice": "Copy notice"
+    "copyNotice": "Copy notice",
+    "openNotes": "Open notes",
+    "noteSaved": "Note saved",
+    "noteSaveFailed": "The note was not saved",
+    "noteSaveFailedHint": "What you said is in the dictation history, on the Home screen."
+  },
+  "notes": {
+    "new": "New note",
+    "record": "Voice note",
+    "stop": "Stop and save",
+    "saving": "Saving the note…",
+    "busy": "A dictation is already in progress. Finish it before recording the note.",
+    "recordError": "Recording could not start",
+    "search": "Search notes",
+    "empty": "No notes yet",
+    "noResults": "No notes found",
+    "loadError": "The notes could not be loaded",
+    "openError": "The note could not be opened",
+    "retry": "Try again",
+    "group": {
+      "pinned": "Pinned",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last7": "Previous 7 days",
+      "last30": "Previous 30 days"
+    },
+    "untitled": "Note without text",
+    "openNote": "Open note",
+    "back": "Back to the list",
+    "pin": "Pin note",
+    "unpin": "Unpin note",
+    "copy": "Copy text",
+    "copied": "Text copied",
+    "copyError": "The text could not be copied",
+    "delete": "Delete note",
+    "deleted": "Note deleted",
+    "undo": "Undo",
+    "deleteError": "The note could not be deleted",
+    "restoreError": "The note could not be brought back",
+    "saveError": "The note was not saved. Copy the text so you don't lose it.",
+    "editedAt": "Edited on {{date}}",
+    "text": "Note text",
+    "placeholder": "Write or dictate",
+    "welcomeTitle": "Say it, and the idea stays here",
+    "welcomeBody": "In any window, press {{shortcut}}, speak and press it again. The note shows up here with the day it was made.",
+    "welcomeNoShortcut": "Use the Voice note button to record. The note shows up here with the day it was made.",
+    "write": "Write a note"
   },
   "dictionary": {
     "saveError": "Could not save vocabulary. Your changes were kept for retry.",

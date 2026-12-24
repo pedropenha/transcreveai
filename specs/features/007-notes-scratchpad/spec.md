@@ -29,7 +29,7 @@ A referência visual é o **Notas da Apple** (pedido do usuário): lista à esqu
 ### Lista (coluna da esquerda)
 
 - **FR-007-06** (P0) Agrupada pela **data de criação**: Fixadas, Hoje, Ontem, 7 dias anteriores, 30 dias anteriores, depois por mês do ano atual e por ano. Dentro do grupo, a mais nova primeiro. Editar uma nota antiga não a muda de dia.
-- **FR-007-13** (P0) Cada item mostra título em negrito, data (hora se for de hoje, dia da semana nos últimos 7 dias, data curta depois) e o começo do texto em cinza.
+- **FR-007-13** (P0) Cada item mostra título em negrito, data (hora se for de hoje, dia da semana de 1 a 6 dias atrás, data curta depois) e o começo do texto em cinza.
 - **FR-007-14** (P0) Busca por título e texto, sem diferenciar maiúsculas nem acentos, com o termo destacado.
 
 ### Nota aberta (coluna da direita)
@@ -55,4 +55,5 @@ A referência visual é o **Notas da Apple** (pedido do usuário): lista à esqu
 
 - Fala sem conteúdo após o pipeline → não salvar; avisar que nada foi ouvido.
 - Nota nova deixada em branco → descartada ao sair dela.
-- Falha ao salvar a nota de voz → o texto continua no histórico de ditados, com o erro.
+- Nota que já existia e teve o texto todo apagado → continua na lista como "Nota sem texto"; só some com Excluir.
+- Falha ao salvar a nota de voz → o texto continua no histórico de ditados, com o erro; "Tentar de novo" cria a nota.

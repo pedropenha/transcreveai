@@ -61,6 +61,7 @@ const ShortcutsPage: React.FC = () => {
       <SettingsGroup title={t("settings.general.title")}>
         <ShortcutInput shortcutId="transcribe" grouped />
         <ShortcutInput shortcutId="transcribe_translate" grouped />
+        <ShortcutInput shortcutId="voice_note" grouped />
         <ShortcutActivationSetting descriptionMode="tooltip" grouped />
         {/* Cancel shortcut stays hidden on Linux (dynamic shortcut instability). */}
         {!isLinux && <ShortcutInput shortcutId="cancel" grouped />}

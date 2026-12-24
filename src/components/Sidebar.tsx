@@ -15,6 +15,7 @@ import SoundBarsIcon from "./icons/SoundBarsIcon";
 import { HelpPage } from "./help/HelpPage";
 import { HomePage } from "./home/HomePage";
 import { NotetakerPage } from "./notetaker/NotetakerPage";
+import { NotesPage } from "./notes/NotesPage";
 import { DictionarySettings, SettingsHub } from "./settings";
 import { SetupChecklist } from "./shell/SetupChecklist";
 import {
@@ -40,6 +41,7 @@ export const SECTIONS_CONFIG: Record<
 > = {
   home: { component: HomePage },
   meetings: { component: NotetakerPage },
+  notes: { component: NotesPage },
   dictionary: { component: DictionarySettings },
   settings: { component: SettingsHub },
   help: { component: HelpPage },

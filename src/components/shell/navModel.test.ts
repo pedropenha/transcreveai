@@ -14,19 +14,20 @@ const key = (k: string, over: Partial<KeyboardEvent> = {}) => ({
   ...over,
 });
 
-// Ctrl+1..5 follow the visible rail order (available sections only).
+// Ctrl+1..6 follow the visible rail order (available sections only).
 assert.equal(sectionForShortcut(key("1")), "home");
 assert.equal(sectionForShortcut(key("2")), "meetings");
-assert.equal(sectionForShortcut(key("3")), "dictionary");
-assert.equal(sectionForShortcut(key("4")), "settings");
-assert.equal(sectionForShortcut(key("5")), "help");
+assert.equal(sectionForShortcut(key("3")), "notes");
+assert.equal(sectionForShortcut(key("4")), "dictionary");
+assert.equal(sectionForShortcut(key("5")), "settings");
+assert.equal(sectionForShortcut(key("6")), "help");
 assert.equal(sectionForShortcut(key(",")), "settings");
 // Cmd works on macOS; other modifier combos and bare keys are ignored.
 assert.equal(
   sectionForShortcut(key("1", { ctrlKey: false, metaKey: true })),
   "home",
 );
-assert.equal(sectionForShortcut(key("6")), null);
+assert.equal(sectionForShortcut(key("7")), null);
 assert.equal(sectionForShortcut(key("1", { ctrlKey: false })), null);
 assert.equal(sectionForShortcut(key("1", { shiftKey: true })), null);
 assert.equal(sectionForShortcut(key("1", { altKey: true })), null);
@@ -45,6 +46,7 @@ assert.deepEqual(
 assert.deepEqual(resolveNavigation({ section: "meetings" }), {
   section: "meetings",
 });
+assert.deepEqual(resolveNavigation({ section: "notes" }), { section: "notes" });
 assert.deepEqual(
   resolveNavigation({ section: "settings", settingsTab: "general" }),
   {
@@ -67,7 +69,7 @@ const ids = RAIL_ENTRIES.map((e) => e.id);
 assert.ok(!ids.includes("models"));
 assert.deepEqual(
   RAIL_ENTRIES.filter((e) => e.availability === "soon").map((e) => e.id),
-  ["notes", "assistant"],
+  ["assistant"],
 );
 assert.deepEqual(
   RAIL_ENTRIES.filter((e) => e.group === "footer").map((e) => e.id),

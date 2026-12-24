@@ -14,7 +14,7 @@ O rail fica sobre o canvas (papel) e o conteúdo vive num painel inset arredonda
 | --------------------------- | ----------------------------- | ----------------------------------------------------------------------------- |
 | **Início**                  | v1                            | Histórico de ditados + estatísticas                                           |
 | **Notetaker** (reuniões)    | v1                            | Lista e detalhes (F009)                                                       |
-| **Notas**                   | v1.1+ (visível, desabilitada) | Scratchpad (F007); item com tag "v1.1", sem navegação                         |
+| **Notas**                   | 1.0.6                         | Notas por voz e digitadas (F007)                                              |
 | _Personalizar_ · Dicionário | v1 (vocab + muletas) / v1.1+  | Termos, muletas e substituições                                               |
 | _Personalizar_ · Assistente | v1.1+ (visível, desabilitada) | Painel do assistente (F012); item com tag "v1.1", sem navegação               |
 | Snippets / Estilos          | v1.1+                         | Gatilhos e expansões; perfis de app (ainda sem item no rail)                  |

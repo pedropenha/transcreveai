@@ -8,6 +8,7 @@ import {
   meetingMenuItems,
   noticeActionFor,
   noticeCardHeight,
+  NOTE_SAVED_MS,
   NOTICE_AUTO_DISMISS_MS,
   reportedWindowHeight,
   resolveToastView,
@@ -214,6 +215,24 @@ assert.equal(
 );
 // FR-009-02: the post-start consent reminder carries `copy_consent` — the
 // "Copiar aviso" inline action, expanded face, clipboard on click.
+// FR-007-04: "Nota salva" is brief and opens the Notes page; losing the note
+// is a warning that stays longer and has nothing to open.
+const noteSaved = noticeActionFor("open_notes");
+assert.equal(noteSaved?.command, "show_main_window_command");
+assert.equal(noteSaved?.navigateSection, "notes");
+const noteNotice = (kind: string): ToastStateEvent => ({
+  collapsed: false,
+  detection: null,
+  notice: { kind, message: "x", action: null },
+});
+assert.equal(toastCountdownMs(noteNotice("note_saved")), NOTE_SAVED_MS);
+assert.equal(
+  toastCountdownMs(noteNotice("note_save_failed")),
+  NOTICE_AUTO_DISMISS_MS,
+);
+assert.equal(isWarningKind("note_saved"), false);
+assert.equal(isWarningKind("note_save_failed"), true);
+
 const copyNotice = noticeActionFor("copy_consent");
 assert.equal(copyNotice?.command, "meeting_consent_copy");
 assert.equal(copyNotice?.labelKey, "copyNotice");

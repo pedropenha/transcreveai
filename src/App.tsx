@@ -66,11 +66,12 @@ function App() {
   const [railCollapsed, toggleRailCollapsed] = useRailCollapsed();
   const { settings, updateSetting } = useSettings();
   const direction = getLanguageDirection(i18n.language);
-  // Home, Notetaker and Settings own their scrolling (nav / list / details
+  // Home, Notetaker, Notes and Settings own their scrolling (nav / list / details
   // scroll apart from the page).
   const isFullBleed =
     currentSection === "home" ||
     currentSection === "meetings" ||
+    currentSection === "notes" ||
     currentSection === "dictionary" ||
     currentSection === "settings";
   const refreshAudioDevices = useSettingsStore(

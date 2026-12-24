@@ -25,6 +25,10 @@ const PREVIEW_SOURCE_CHARS: i64 = 2_000;
 const EXCERPT_TOKENS: i64 = 24;
 /// Marks where an excerpt was cut out of a longer text.
 const ELLIPSIS: char = '…';
+/// Control character FTS5 puts before each match; it never leaves this file.
+const MATCH_MARK: char = '\u{2}';
+/// Words shown before the match in a search excerpt.
+const WORDS_BEFORE_MATCH: usize = 3;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Note {
@@ -155,13 +159,31 @@ pub fn preview_from_body(body: &str) -> String {
     squeeze(after_title, PREVIEW_CHARS)
 }
 
-/// Preview of a search hit. FTS5 starts the excerpt with an ellipsis when the
-/// match sits deep in the text; otherwise the regular preview already shows it.
+/// Preview of a search hit: the passage around the first match after the
+/// title, starting close to it because the list shows only a few words.
+/// `excerpt` comes from FTS5 with [`MATCH_MARK`] before each match, and with an
+/// ellipsis when it starts in the middle of the text.
 fn preview_from_excerpt(body_head: &str, excerpt: &str) -> String {
-    if excerpt.starts_with(ELLIPSIS) {
-        squeeze(excerpt, PREVIEW_CHARS)
+    let (text, starts_midway) = match excerpt.strip_prefix(ELLIPSIS) {
+        Some(rest) => (rest, true),
+        None => (
+            excerpt.trim_start().split_once('\n').map_or("", |(_, r)| r),
+            false,
+        ),
+    };
+    let text = squeeze(text, usize::MAX);
+    let Some(match_at) = text.find(MATCH_MARK) else {
+        return preview_from_body(body_head);
+    };
+    let start = text[..match_at]
+        .rmatch_indices(' ')
+        .nth(WORDS_BEFORE_MATCH)
+        .map_or(0, |(space, _)| space + 1);
+    let passage = squeeze(&text[start..].replace(MATCH_MARK, ""), PREVIEW_CHARS);
+    if starts_midway || start > 0 {
+        format!("{ELLIPSIS}{passage}")
     } else {
-        preview_from_body(body_head)
+        passage
     }
 }
 
@@ -295,7 +317,7 @@ impl NoteRepository for SqliteNoteRepository<'_> {
             "SELECT notes.id AS id, notes.title AS title,
                     substr(notes.body_md, 1, ?2) AS head, notes.pinned AS pinned,
                     notes.created_at AS created_at, notes.updated_at AS updated_at,
-                    snippet(notes_fts, 1, '', '', ?3, ?4) AS excerpt
+                    snippet(notes_fts, 1, ?5, '', ?3, ?4) AS excerpt
              FROM notes_fts JOIN notes ON notes.rowid = notes_fts.rowid
              WHERE notes_fts MATCH ?1 AND notes.source <> 'meeting'
              ORDER BY notes.created_at DESC, notes.rowid DESC",
@@ -305,7 +327,8 @@ impl NoteRepository for SqliteNoteRepository<'_> {
                 expression,
                 PREVIEW_SOURCE_CHARS,
                 ELLIPSIS.to_string(),
-                EXCERPT_TOKENS
+                EXCERPT_TOKENS,
+                MATCH_MARK.to_string()
             ],
             |row| {
                 let head: String = row.get("head")?;
@@ -529,8 +552,24 @@ mod tests {
             .expect("create");
 
         let hits = notes.search_app_notes("jabuticaba").expect("search");
-        assert!(hits[0].preview.starts_with(ELLIPSIS));
-        assert!(hits[0].preview.contains("jabuticaba"));
+        assert_eq!(
+            hits[0].preview,
+            "…palavra palavra palavra jabuticaba madura"
+        );
+    }
+
+    #[test]
+    fn excerpt_starts_near_the_match_and_leaves_the_title_out() {
+        let near = |excerpt: &str| preview_from_excerpt("Título\ncomeço do texto", excerpt);
+        assert_eq!(near("Título\n\u{2}café novo"), "café novo");
+        assert_eq!(
+            near("Título\num dois três quatro (\u{2}café) e \u{2}cafeteira"),
+            "…dois três quatro (café) e cafeteira"
+        );
+        assert_eq!(near("…um \u{2}café"), "…um café");
+        // Only the title matched: the regular preview.
+        assert_eq!(near("\u{2}Título\ncomeço"), "começo do texto");
+        assert_eq!(near("\u{2}Título"), "começo do texto");
     }
 
     /// AC-007-02 asks for 100 ms with 10,000 notes. The bound here is loose on

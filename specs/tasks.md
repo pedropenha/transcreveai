@@ -143,7 +143,7 @@ Evidências e limites: [relatório da etapa 6](../docs/design/stage6-validation.
 - [ ] **T-054** [P] **(v1.1+)** Perfis de app/estilos + tela. — Refs: FR-004-17..20, AC-004-07..08
 - [ ] **T-055** **(v1.1+)** Evals de prompts (limpeza e comando) com a skill `eval-harness`. — Refs: NFR-004-02, FR-006-13
 - [ ] **T-056** **(v1.1+)** Command Mode: captura de seleção, prompt, substituir/gerar. — Refs: FR-006-01..11, AC-006-01..05
-- [ ] **T-057** **Notas por voz (1.0.6).** Atalho, gravação que vira nota, página no Hub no estilo do Notas da Apple: grupos por dia, data no topo, busca, salvamento automático, fixar, excluir com desfazer. — Refs: FR-007-01, 02, 04..08, 12..15; AC-007-01..06
+- [x] **T-057** **Notas por voz (1.0.6).** Atalho, gravação que vira nota, página no Hub no estilo do Notas da Apple: grupos por dia, data no topo, busca, salvamento automático, fixar, excluir com desfazer. — Refs: FR-007-01, 02, 04..08, 12..15; AC-007-01..06
 
 ## Fase 3 — Reuniões (v1)
 
@@ -273,8 +273,8 @@ Relatado em 2026-12-03: no Windows o app parou de reconhecer reuniões (o toast 
 
 Aprovada pelo usuário em 2026-12-24. Exceção à paridade com o Wispr Flow: [ADR-0006](../docs/adr/0006-audio-do-computador-e-arquivos.md). Specs: [F014](features/014-dictation-spacing/spec.md), [F015](features/015-file-transcription/spec.md), [F016](features/016-live-captions/spec.md).
 
-- [ ] **T-121** **Estender — espaço entre ditados seguidos.** Primeiro verificar se o hook sinaliza edição e clique do mouse sem guardar teclas; depois `insertion_spacing` com migração, função pura de decisão e aplicação no ponto de inserção. — Refs: FR-014-01..05; AC-014-01..05, 07
-- [ ] **T-122** [P] **Estender — espaço após pontuação e emenda do streaming.** Etapa 1 do pipeline com tabela de exceções; separador no texto final do streaming; exemplos reais do usuário como testes. — Refs: FR-014-10..12; AC-014-06, 08
+- [x] **T-121** **Estender — espaço entre ditados seguidos.** Primeiro verificar se o hook sinaliza edição e clique do mouse sem guardar teclas; depois `insertion_spacing` com migração, função pura de decisão e aplicação no ponto de inserção. — Refs: FR-014-01..05; AC-014-01..05, 07
+- [x] **T-122** [P] **Estender — espaço após pontuação e emenda do streaming.** Etapa 1 do pipeline com tabela de exceções; separador no texto final do streaming; exemplos reais do usuário como testes. — Refs: FR-014-10..12; AC-014-06, 08
 - [ ] **T-123** **Decodificador de arquivos.** Validar o adaptador Opus com o `symphonia` 0.5.5 nas três plataformas; leitura incremental, detecção por conteúdo, limites e arquivos corrompidos. Passa por `ecc:security-reviewer`. — Refs: FR-015-02, 03; NFR-015-02, 04; AC-015-02, 06
 - [ ] **T-124** **Página Arquivos.** Fila, blocos com corte no silêncio, prioridade do ditado, progresso, cancelar, copiar e salvar, persistência e retenção. Depende de: T-122, T-123, T-129. — Refs: FR-015-01, 04..10; AC-015-01, 03..05, 07, 08
 - [ ] **T-125** [P] **Portão da legenda e da tradução (medição).** Protótipo descartável: som do sistema → Nemotron (legenda) e → Canary 1B v2 (inglês → português); atraso, qualidade, memória de vídeo e captura no mudo. Resultado em `docs/relatorios/`. — Refs: F016, "Portão da tradução"; NFR-016-01, 03
@@ -287,7 +287,7 @@ Aprovada pelo usuário em 2026-12-24. Exceção à paridade com o Wispr Flow: [A
 
 Itens que as specs pedem e que não tinham tarefa própria, ou cuja tarefa foi marcada como pronta sem estar completa. Detalhes em [levantamento-pendencias.md](../docs/research/levantamento-pendencias.md).
 
-- [ ] **T-130** **Exigir HTTPS no provedor personalizado**, exceto para servidor local. Validar ao salvar e antes de enviar, para cobrir endereços já gravados. Passa por `ecc:security-reviewer`. — Refs: FR-011-06; AC-011-06
+- [x] **T-130** **Exigir HTTPS no provedor personalizado**, exceto para servidor local. Validar ao salvar e antes de enviar, para cobrir endereços já gravados. Passa por `ecc:security-reviewer`. — Refs: FR-011-06; AC-011-06
 - [ ] **T-131** **Tela de configurações de reunião.** Ligar e desligar a detecção, listar e apagar regras por app, início e fim automáticos, duração máxima. Completa T-061, T-064 e T-069. — Refs: FR-008-15, FR-009-08
 - [ ] **T-132** **CI verde.** Catraca de dívida, assinatura no build de teste do macOS e os dois testes de tela desatualizados (`flowbar.spec.ts`, `toast.spec.ts`). — Refs: ADR-0001
 - [ ] **T-133** **Exclusão automática do áudio de reuniões**, com aviso antes de apagar gravações que já existem. — Refs: data-model.md
