@@ -45,12 +45,16 @@ Escrever na velocidade da fala, em qualquer aplicativo, com privacidade. E nunca
 - Segredos no cofre do SO (chave LLM inclusa) — [F011](../features/011-security-privacy/spec.md)
 - Release: `bun run tauri build` local (NSIS, sem assinatura/updater).
 
-### v1.1+ — Texto inteligente e nuvem
+### 1.0.6 — Notas por voz
 
-- STT em nuvem (OpenAI, Groq, compatível OpenAI) com chave própria — F003, T-014
+- Notas por voz no estilo do Notas da Apple — [F007](../features/007-notes-scratchpad/spec.md)
+
+### 1.1+ — Arquivos, áudio do computador e texto inteligente
+
+- Transcrever arquivo de áudio — [F015](../features/015-file-transcription/spec.md)
+- Legenda do áudio do computador, com tradução se passar na medição — [F016](../features/016-live-captions/spec.md)
 - Pipeline completo: limpeza por LLM com níveis, backtrack, estilos por app, snippets — [F004](../features/004-text-pipeline/spec.md)
 - Command Mode — [F006](../features/006-command-mode/spec.md)
-- Scratchpad / notas por voz — [F007](../features/007-notes-scratchpad/spec.md)
 
 ### v1.1+ — Polimento e portes
 
@@ -58,7 +62,8 @@ Escrever na velocidade da fala, em qualquer aplicativo, com privacidade. E nunca
 
 ### Fora de escopo (v1)
 
-- Qualquer funcionalidade que o Wispr Flow não tenha, exceto a transcrição local / com chave própria (constituição, princípios I e II).
+- Qualquer funcionalidade que o Wispr Flow não tenha, exceto a transcrição local, a transcrição de arquivos e a legenda do computador (constituição, princípios I e II).
+- Transcrição na nuvem e Notion ([ADR-0007](../../docs/adr/0007-sem-nuvem-e-sem-notion.md)).
 - Contas, sincronização entre dispositivos, servidor próprio.
 - Apps móveis.
 - Integração com calendário (P2).

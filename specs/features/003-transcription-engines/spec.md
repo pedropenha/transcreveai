@@ -3,6 +3,8 @@
 **Status**: Draft · **Release**: v1 (somente whisper local) · v1.1+ (STT em nuvem: OpenAI/Groq/compatível · Parakeet, Deepgram, diarização) — [ADR-0002](../../../docs/adr/0002-escopo-v1.md)
 **Depende de**: F011 (segredos)
 
+> **2026-12-24**: transcrição na nuvem **cancelada** ([ADR-0007](../../../docs/adr/0007-sem-nuvem-e-sem-notion.md)). Tudo que esta spec marca como nuvem ou `(v1.1+)` com provedor externo (FR-003-02, 14, 16, 18; AC-003-03, 04, 07; US-003-02, 04, 05) fica só como registro.
+
 ## Contexto
 
 O usuário escolhe entre transcrever **localmente** (grátis, offline, privado; depende do hardware) ou usar uma **API paga com a própria chave** (mais rápida/precisa em máquinas fracas). Pode usar provedores diferentes para ditado e reuniões, e definir um fallback. **Na v1 só existe o provedor local**; os provedores em nuvem descritos aqui entram na v1.1+ (T-014).
