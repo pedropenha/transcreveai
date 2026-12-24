@@ -57,6 +57,9 @@ pub(in crate::assistant) fn frameless(hwnd: HWND) -> ::windows::core::Result<()>
         GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     };
+    // SAFETY: `frameless_proc` is a static function without callback data and removes
+    // itself on WM_NCDESTROY. The attribute pointer is a constant passed with its
+    // exact size, and a stale `hwnd` only makes these calls fail.
     unsafe {
         if !SetWindowSubclass(hwnd, Some(frameless_proc), FRAMELESS_SUBCLASS, 0).as_bool() {
             return Err(::windows::core::Error::from_win32());
@@ -91,6 +94,8 @@ pub(in crate::assistant) fn frameless(hwnd: HWND) -> ::windows::core::Result<()>
 
 pub(in crate::assistant) fn hide(hwnd: HWND) -> ::windows::core::Result<()> {
     // ShowWindow's result means "was visible", not success. Check the actual HWND.
+    // SAFETY: both calls take only the handle and a plain flag; a stale `hwnd` makes
+    // them fail without touching our memory.
     unsafe {
         let _ = ShowWindow(hwnd, SW_HIDE);
         if IsWindowVisible(hwnd).as_bool() {
@@ -107,6 +112,8 @@ pub(in crate::assistant) fn clip(
     scale: f64,
 ) -> ::windows::core::Result<()> {
     let diameter = (48.0 * scale).round().max(1.0) as i32;
+    // SAFETY: `region` is null-checked and ours until SetWindowRgn succeeds and takes
+    // it over; on failure it is deleted once, here.
     unsafe {
         let region = CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter);
         if region.0.is_null() {

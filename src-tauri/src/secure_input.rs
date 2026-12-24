@@ -144,6 +144,8 @@ mod imp {
     }
 
     pub fn is_enabled() -> bool {
+        // SAFETY: no arguments; the declaration matches Carbon's
+        // `Boolean IsSecureEventInputEnabled(void)`, which only reads a flag.
         unsafe { IsSecureEventInputEnabled() != 0 }
     }
 

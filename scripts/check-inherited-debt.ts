@@ -6,16 +6,18 @@
  * metric grows past its ceiling. Ratchet values are constants here — raising
  * them means editing this file in a reviewed PR, never a silent drift.
  *
- * The T-001a snapshot measured: 12 files >800 lines, 146 production
- * unwrap()/expect() and 50 production `unsafe`. The ceilings below were
- * re-measured on integration/v1 (post T-004/T-005/T-012 merges, which split
- * managers/transcription.rs and moved tests into recorder/tests.rs and
- * model/download/tests.rs) so the ratchet never starts red: keep the ordering
- * `current <= ceiling` and lower ceilings only intentionally.
+ * What is measured (T-132, ADR-0001 § "Catraca revista na T-132"):
+ *   - Rust files whose production code passes 800 lines. Inline tests do not
+ *     count: the rules allow long test code, and counting it made adding a
+ *     test look like debt.
+ *   - unwrap()/expect() in production code.
+ *   - `unsafe` blocks and impls without a SAFETY note. The total only grows
+ *     with each native feature; what must not grow is what nobody explained.
  *
  * "Production code" mirrors the baseline measurement (`cargo clippy` without
- * `--tests`): inline `#[cfg(test)]` items are stripped and files reachable only
- * through a `#[cfg(test)] mod x;` declaration are skipped entirely.
+ * `--tests`): inline `#[cfg(test)]` items are left out and files reachable only
+ * through a `#[cfg(test)] mod x;` declaration are skipped entirely. Comments
+ * and the content of strings are never counted.
  *
  * Usage: bun scripts/check-inherited-debt.ts
  * Exit:  0 when all metrics are within their ceiling, 1 otherwise.
@@ -26,21 +28,13 @@ import { basename, dirname, join } from "node:path";
 
 const SRC_ROOT = "src-tauri/src";
 
-// Ratchet ceilings — ADR-0001 baseline was 12 files / 146 unwrap+expect /
-// 50 unsafe; re-measured on the integration/v1 tip this branch is based on,
-// then again after the wave-5 merges: T-030 (modifier-release injection:
-// GetAsyncKeyState/SendInput), T-031 (UIPI foreground-target probe) and
-// T-040 (click-through + layered-window hit-testing) add Win32 FFI that has
-// no safe alternative, so the unsafe ceiling moves 50 → 62. T-062 (meeting
-// toast) adds one more Win32 FFI call — SHQueryUserNotificationState for
-// FR-008-12 DND/fullscreen suppression; its SetWindowPos share was deduped
-// into a single block with place_windows_overlay — so the ceiling moves
-// 62 → 63. All new blocks carry SAFETY comments or are documented
-// no-precondition calls.
-const MAX_FILES_OVER_800_LINES = 12;
-const MAX_PROD_UNWRAP_EXPECT = 158;
-const MAX_PROD_UNSAFE = 63;
+// Ratchet ceilings. They only move down; ADR-0001 keeps their history.
+const MAX_FILES_OVER_800_LINES = 11;
+const MAX_PROD_UNWRAP_EXPECT = 151;
+const MAX_UNDOCUMENTED_UNSAFE = 0;
 const FILE_LINE_LIMIT = 800;
+/** How far above an `unsafe` its SAFETY note may start, in lines. */
+const NOTE_REACH = 8;
 
 const norm = (p: string): string => p.replace(/\\/g, "/");
 
@@ -110,123 +104,151 @@ function findTestOnlyFiles(files: string[]): Set<string> {
   return testOnly;
 }
 
+const blank = (text: string): string => text.replace(/[^\n]/g, "");
+
 /**
- * Remove `#[cfg(test)]`-gated items from a source string: strips the attribute,
- * then the whole following item — a `{...}` block (mod/fn/impl) or a `;`
- * statement (mod decl, use, const, static). Brace matching is lexical and does
- * not understand strings/comments, which is good enough for a ratchet.
+ * The source without comments and without the content of strings and chars.
+ * Lines keep their numbers, so what is found here can be looked up in the file.
  */
-function stripTestCode(src: string): string {
-  const attrRe = /#\s*\[\s*cfg(?:_attr)?\s*\(([^)]*)\)\s*\]/g;
-  let out = "";
-  let last = 0;
+function codeOnly(src: string): string {
+  const tokenRe =
+    /\/\/[^\n]*|\/\*[\s\S]*?\*\/|\bb?r(#*)"[\s\S]*?"\1|b?"(?:\\[\s\S]|[^"\\])*"|b?'(?:\\[^'\n]+|\\'|[^'\\\n])'/g;
+  return src.replace(tokenRe, (token) =>
+    token.startsWith("/") ? blank(token) : `""${blank(token)}`,
+  );
+}
+
+/**
+ * Where the `#[cfg(test)]`-gated items are: from the attribute to the end of
+ * the item, a `{...}` block (mod/fn/impl) or a `;` statement (mod decl, use,
+ * const, static). Expects the output of `codeOnly`: braces inside strings and
+ * comments would throw the matching off.
+ */
+function testItems(code: string): Array<[number, number]> {
+  const attrRe = /#\s*\[\s*cfg(?:_attr)?\s*\(([^\]]*)\)\s*\]/g;
+  const items: Array<[number, number]> = [];
   let m: RegExpExecArray | null;
-  while ((m = attrRe.exec(src))) {
+  while ((m = attrRe.exec(code))) {
     if (!/\btest\b/.test(m[1])) continue;
-    out += src.slice(last, m.index);
-    let braceStart = -1;
-    let semi = -1;
-    for (let p = m.index + m[0].length; p < src.length; p++) {
-      const c = src[p];
-      if (c === "{") {
-        braceStart = p;
-        break;
-      }
-      if (c === ";") {
-        semi = p;
-        break;
-      }
-      if (c === "#") {
-        // Skip a following attribute (e.g. #[allow]) sitting between the cfg
-        // and the item.
-        const rb = src.indexOf("]", p);
-        if (rb === -1) break;
-        p = rb;
-      }
-    }
-    if (braceStart >= 0) {
-      let depth = 1;
-      let q = braceStart + 1;
-      while (q < src.length && depth > 0) {
-        const c = src[q];
-        if (c === "{") depth++;
-        else if (c === "}") depth--;
-        q++;
-      }
-      last = q;
-    } else if (semi >= 0) {
-      last = semi + 1;
-    } else {
-      last = m.index + m[0].length;
+    const end = itemEnd(code, attrRe.lastIndex);
+    items.push([m.index, end]);
+    attrRe.lastIndex = end;
+  }
+  return items;
+}
+
+function itemEnd(code: string, start: number): number {
+  let depth = 0;
+  for (let p = start; p < code.length; p++) {
+    const c = code[p];
+    if (c === "#" && depth === 0) {
+      // Another attribute (e.g. #[allow]) between the cfg and the item.
+      const close = code.indexOf("]", p);
+      if (close === -1) return start;
+      p = close;
+    } else if (c === "{") {
+      depth++;
+    } else if (c === "}") {
+      depth--;
+      if (depth === 0) return p + 1;
+    } else if (c === ";" && depth === 0) {
+      return p + 1;
     }
   }
-  return out + src.slice(last);
+  return code.length;
 }
+
+function replaceTests(code: string, replace: (item: string) => string): string {
+  let out = "";
+  let last = 0;
+  for (const [start, end] of testItems(code)) {
+    out += code.slice(last, start) + replace(code.slice(start, end));
+    last = end;
+  }
+  return out + code.slice(last);
+}
+
+/** Lines (1-based) of the `unsafe` blocks and impls nobody explained. */
+function undocumentedUnsafe(src: string, code: string): number[] {
+  const srcLines = src.split("\n");
+  return code.split("\n").flatMap((line, index) => {
+    if (!/\bunsafe\s*(?:\{|impl\b|$)/.test(line)) return [];
+    const around = srcLines.slice(Math.max(0, index - NOTE_REACH), index + 3);
+    return /\bSAFETY\b/i.test(around.join("\n")) ? [] : [index + 1];
+  });
+}
+
+const count = (code: string, re: RegExp): number =>
+  (code.match(re) ?? []).length;
 
 const files = [...walk(SRC_ROOT)];
 const testOnly = findTestOnlyFiles(files);
+const inventory = files
+  .filter((file) => !testOnly.has(file))
+  .map((file) => {
+    const src = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    const code = codeOnly(src);
+    const production = replaceTests(code, () => "");
+    return {
+      file,
+      lines: production.trimEnd().split("\n").length,
+      panics: count(production, /\b(?:unwrap|expect)\s*\(/g),
+      undocumented: undocumentedUnsafe(src, replaceTests(code, blank)),
+    };
+  });
 
-const overLimit: Array<[string, number]> = [];
-let unwrapTotal = 0;
-let expectTotal = 0;
-let unsafeTotal = 0;
-const unwrapPerFile: Array<[string, number, number]> = [];
-
-for (const file of files) {
-  const src = readFileSync(file, "utf8");
-  const lineCount = src.split(/\r?\n/).length;
-  if (lineCount > FILE_LINE_LIMIT) overLimit.push([file, lineCount]);
-
-  if (testOnly.has(file)) continue;
-  const prod = stripTestCode(src);
-  const unwraps = (prod.match(/\bunwrap\s*\(/g) ?? []).length;
-  const expects = (prod.match(/\bexpect\s*\(/g) ?? []).length;
-  const unsafes = (prod.match(/\bunsafe\b/g) ?? []).length;
-  unwrapTotal += unwraps;
-  expectTotal += expects;
-  unsafeTotal += unsafes;
-  if (unwraps + expects > 0) unwrapPerFile.push([file, unwraps, expects]);
-}
-
-const unwrapExpectTotal = unwrapTotal + expectTotal;
+const overLimit = inventory
+  .filter((entry) => entry.lines > FILE_LINE_LIMIT)
+  .sort((a, b) => b.lines - a.lines);
+const panicking = inventory
+  .filter((entry) => entry.panics > 0)
+  .sort((a, b) => b.panics - a.panics);
+const unexplained = inventory.filter((entry) => entry.undocumented.length > 0);
+const panicTotal = panicking.reduce((sum, entry) => sum + entry.panics, 0);
+const unexplainedTotal = unexplained.reduce(
+  (sum, entry) => sum + entry.undocumented.length,
+  0,
+);
 
 console.log("Inherited-debt inventory (production code only):");
 console.log(
   `  Rust files over ${FILE_LINE_LIMIT} lines: ${overLimit.length} (ceiling ${MAX_FILES_OVER_800_LINES})`,
 );
-for (const [f, n] of overLimit.sort((a, b) => b[1] - a[1]))
-  console.log(`    ${n}\t${f}`);
+for (const { lines, file } of overLimit) console.log(`    ${lines}\t${file}`);
 console.log(
-  `  unwrap() + expect(): ${unwrapExpectTotal} (unwrap ${unwrapTotal}, expect ${expectTotal}; ceiling ${MAX_PROD_UNWRAP_EXPECT})`,
+  `  unwrap() + expect(): ${panicTotal} (ceiling ${MAX_PROD_UNWRAP_EXPECT})`,
 );
-for (const [f, u, e] of unwrapPerFile.sort(
-  (a, b) => b[1] + b[2] - (a[1] + a[2]),
-))
-  console.log(`    ${u + e}\t${f} (unwrap ${u}, expect ${e})`);
-console.log(`  unsafe: ${unsafeTotal} (ceiling ${MAX_PROD_UNSAFE})`);
+for (const { panics, file } of panicking) console.log(`    ${panics}\t${file}`);
+console.log(
+  `  unsafe without a SAFETY note: ${unexplainedTotal} (ceiling ${MAX_UNDOCUMENTED_UNSAFE})`,
+);
+for (const { undocumented, file } of unexplained)
+  console.log(`    ${file}:${undocumented.join(",")}`);
 console.log(
   `  test-only files excluded: ${[...testOnly].join(", ") || "none"}`,
 );
 
-const failures: string[] = [];
-if (overLimit.length > MAX_FILES_OVER_800_LINES)
-  failures.push(
-    `files over ${FILE_LINE_LIMIT} lines: ${overLimit.length} > ${MAX_FILES_OVER_800_LINES}`,
-  );
-if (unwrapExpectTotal > MAX_PROD_UNWRAP_EXPECT)
-  failures.push(
-    `production unwrap()/expect(): ${unwrapExpectTotal} > ${MAX_PROD_UNWRAP_EXPECT}`,
-  );
-if (unsafeTotal > MAX_PROD_UNSAFE)
-  failures.push(`production unsafe: ${unsafeTotal} > ${MAX_PROD_UNSAFE}`);
+const measures = [
+  [
+    `files over ${FILE_LINE_LIMIT} lines`,
+    overLimit.length,
+    MAX_FILES_OVER_800_LINES,
+  ],
+  ["production unwrap()/expect()", panicTotal, MAX_PROD_UNWRAP_EXPECT],
+  ["unsafe without a SAFETY note", unexplainedTotal, MAX_UNDOCUMENTED_UNSAFE],
+] as const;
+const regressed = measures.filter(
+  ([, measured, ceiling]) => measured > ceiling,
+);
 
-if (failures.length > 0) {
+if (regressed.length > 0) {
   console.error("\nRatchet regressed:");
-  for (const f of failures) console.error(`  - ${f}`);
+  for (const [name, measured, ceiling] of regressed)
+    console.error(`  - ${name}: ${measured} > ${ceiling}`);
   console.error(
     "\nNew code must not grow the inherited-debt inventory (ADR-0001). " +
       "Replace panics with error propagation, split files when you touch them, " +
-      "and document new unsafe blocks. Ceilings in this script only move down.",
+      "and explain new unsafe blocks. Ceilings in this script only move down.",
   );
   process.exit(1);
 }

@@ -75,6 +75,7 @@ use std::time::Duration;
 
 mod adapters;
 mod parse;
+mod process_tree;
 mod spawn;
 #[cfg(test)]
 mod tests;
@@ -84,8 +85,9 @@ pub use adapters::{adapter_for, is_cli_agent, ADAPTERS};
 use parse::parse_claude_auth_status;
 pub use parse::ClaudeAuthState;
 use parse::{failure_from_exit, flatten_prompt};
+use process_tree::ChildTreeGuard;
 pub(crate) use spawn::resolve_binary;
-use spawn::{run_headless, sanitize_detail, spawn_login, ChildTreeGuard};
+use spawn::{run_headless, sanitize_detail, spawn_login};
 pub(crate) use validate::validate_config;
 use validate::{is_valid_model, validate_extra_args};
 

@@ -277,3 +277,21 @@ A T-002 deve automatizar estas catracas, sem alterar os números desta baseline 
 4. Nenhuma fonte Git fora da allowlist e nenhum Git sem `rev`; nenhuma licença fora da allowlist; famílias duplicadas <= 64 e wildcards Git <= 5.
 5. Nenhum advisory novo sem exceção com motivo, alcance e plano registrados; as três vulnerabilidades e os 13 avisos aceitos só podem diminuir.
 6. Arquivos Rust acima de 800 linhas <= 12, `unwrap`/`expect` de produção <= 146 e `unsafe` de produção <= 50. Novo `unsafe` exige comentário SAFETY e `ecc:security-reviewer`; a cobertura de documentação SAFETY não pode cair abaixo de 12 adequadas.
+
+### Catraca revista na T-132 (2026-12-24)
+
+A catraca estava vermelha desde a v1.0.1 e, por isso, não avisava mais nada. Parte do que ela contava não era dívida:
+
+- contava as linhas de teste do arquivo, então acrescentar um teste aproximava o arquivo do limite, embora as regras de engenharia aceitem arquivos de teste longos;
+- contava a palavra `unsafe` em comentários e em atributos;
+- limitava o total de `unsafe`, que cresce com cada recurso nativo (áudio do sistema no macOS, janelas, colagem). O risco que ela deveria conter é o `unsafe` **sem explicação**.
+
+O que passa a valer, sempre em código de produção e sem contar comentários nem o conteúdo de textos:
+
+| Medida                                         | Antes                         |  Agora |
+| ---------------------------------------------- | ----------------------------- | -----: |
+| Arquivos Rust acima de 800 linhas              | <= 12, contando os testes     |  <= 11 |
+| `unwrap`/`expect`                              | <= 158, contando comentários  | <= 151 |
+| Blocos e `impl` `unsafe` sem comentário SAFETY | não media (o total era <= 63) |      0 |
+
+Para chegar a esses números sem afrouxar o limite, três arquivos foram divididos (`connectors/azure_items.rs`, `toast/suppression.rs` e `llm/cli_agent/process_tree.rs`) e todo `unsafe` ganhou a sua explicação. Seis blocos não tinham explicação possível, porque estavam errados, e foram corrigidos: três leituras em memória sem o alinhamento garantido, uma leitura além do que a referência cobria, uma chamada que não existe no macOS 12 e a cópia da área de transferência, que vazava imagens e restaurava um metafile já liberado. Os limites continuam só descendo. As medidas da seção anterior ficam como registro da T-002; os itens 1 a 5 não mudaram.

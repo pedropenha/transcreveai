@@ -1,3 +1,4 @@
+use super::suppression::*;
 use super::*;
 
 struct FixedSource(Option<i32>);

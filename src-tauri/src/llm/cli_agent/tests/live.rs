@@ -57,7 +57,7 @@ async fn live_codex_cancel_reaps_process() {
     cmd.creation_flags(0x0800_0000);
     #[cfg(unix)]
     cmd.process_group(0);
-    let mut child = super::super::spawn::ChildTreeGuard::new(cmd.spawn().unwrap());
+    let mut child = super::super::process_tree::ChildTreeGuard::new(cmd.spawn().unwrap());
     let pid = child.id().unwrap();
     use tokio::io::AsyncWriteExt;
     let mut stdin = child.stdin.take().unwrap();

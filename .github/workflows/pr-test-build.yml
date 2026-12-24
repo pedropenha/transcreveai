@@ -40,7 +40,9 @@ jobs:
       platform: ${{ matrix.platform }}
       target: ${{ matrix.target }}
       build-args: ${{ matrix.args }}
-      sign-binaries: true
+      # No OS-level signing certs are configured (see main-build.yml): `true`
+      # hands empty credentials to the macOS keychain and fails the leg.
+      sign-binaries: false
       asset-prefix: "transcreve-ai-pr-${{ inputs.pr_number }}"
       upload-artifacts: true
       is-debug-build: ${{ contains(matrix.args, '--debug') }}
