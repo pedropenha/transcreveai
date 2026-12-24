@@ -1088,6 +1088,9 @@
         "loadError": "Não foi possível carregar as regras.",
         "saveError": "Não foi possível mudar a regra. Tente de novo.",
         "browserNeedsTitle": "Para um navegador, preencha também o título da janela da reunião.",
+        "askAlsoRecords": "“Gravar sem perguntar” está ligado: os apps em “Perguntar” também gravam sozinhos. Para não gravar um deles, escolha “Nunca perguntar”.",
+        "actionOf": "O que fazer com {{app}}",
+        "alreadyThere": "Já existe uma regra para {{app}}. Mude a escolha dela na lista acima.",
         "form": {
           "heading": "Adicionar app",
           "program": "Programa",
@@ -1096,7 +1099,10 @@
           "windowTitle": "Título da janela contém",
           "windowTitlePlaceholder": "Só para sites no navegador",
           "action": "O que fazer",
-          "add": "Adicionar"
+          "add": "Adicionar",
+          "programHintWindows": "Se não souber o nome, veja no Gerenciador de Tarefas, na aba Detalhes, com o app aberto.",
+          "programHint": "Escreva como o app aparece na pasta de aplicativos.",
+          "programFound": "O app vai procurar por {{file}}."
         }
       }
     },

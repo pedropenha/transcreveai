@@ -84,6 +84,9 @@ async function openMeetings(page: Page, handlers: CommandHandlers = {}) {
   return { mock, rules: () => rules, settings: () => settings };
 }
 
+const toggle = (page: Page, name: string) =>
+  page.getByRole("checkbox", { name, exact: true });
+
 const ruleOf = (page: Page, app: string) =>
   page.getByRole("group", { name: app, exact: true });
 
@@ -91,20 +94,65 @@ test.describe("meeting settings", () => {
   test("changes how meetings are detected and recorded", async ({ page }) => {
     const { settings } = await openMeetings(page);
 
-    await page.getByRole("button", { name: "2 hours" }).click();
+    await page.getByRole("button", { name: "Maximum length: 2 hours" }).click();
     await page.getByRole("button", { name: "4 hours" }).click();
     await expect.poll(() => settings().meeting_max_minutes).toBe(240);
 
-    await page.getByRole("checkbox").nth(2).click({ force: true });
+    // "Ask" is not what happens anymore, and the page says so.
+    const note = page.getByText("also record by themselves");
+    await expect(note).toHaveCount(0);
+    await toggle(page, "Record without asking").click({ force: true });
     await expect.poll(() => settings().meeting_auto_start).toBe(true);
+    await expect(note).toBeVisible();
 
-    // Without detection, what depends on it can't be changed.
-    await page.getByRole("checkbox").first().click({ force: true });
+    // Without detection, what depends on it can't be changed. The position
+    // also places the notices of a recording started by hand.
+    await toggle(page, "Detect meetings").click({ force: true });
     await expect.poll(() => settings().meeting_detection_enabled).toBe(false);
-    await expect(page.getByRole("checkbox").nth(1)).toBeDisabled();
+    await expect(toggle(page, "Detect any call")).toBeDisabled();
+    await expect(note).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: "Above the Flow Bar" }),
-    ).toBeDisabled();
+      page.getByRole("button", { name: "Notice position: Above the Flow Bar" }),
+    ).toBeEnabled();
+  });
+
+  test("a setting that was not saved goes back and says so", async ({
+    page,
+  }) => {
+    await openMeetings(page, {
+      meeting_settings_update: () =>
+        Promise.reject({ code: "internal", message: "disk" }),
+    });
+    await toggle(page, "Detect any call").click({ force: true });
+    await expect(page.locator("[data-sonner-toast]")).toBeVisible();
+    await expect(toggle(page, "Detect any call")).not.toBeChecked();
+  });
+
+  test("the rules can be loaded again after a failure", async ({ page }) => {
+    let isBroken = true;
+    await openMeetings(page, {
+      meeting_rules_list: () =>
+        isBroken
+          ? Promise.reject({ code: "internal", message: "database" })
+          : [builtin("zoom", "Zoom")],
+    });
+    await expect(page.getByText("could not be loaded")).toBeVisible();
+    isBroken = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(ruleOf(page, "Zoom")).toBeVisible();
+  });
+
+  test("shows the rule changed from the notice of a meeting", async ({
+    page,
+  }) => {
+    let action = "ask";
+    await openMeetings(page, {
+      meeting_rules_list: () => [builtin("zoom", "Zoom", action)],
+    });
+    await expect(ruleOf(page, "Zoom")).toContainText("Ask");
+    action = "ignore";
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(ruleOf(page, "Zoom")).toContainText("Never ask");
   });
 
   test("an app has one rule, whatever its number of programs", async ({
@@ -113,12 +161,15 @@ test.describe("meeting settings", () => {
     const { rules } = await openMeetings(page);
     const meet = ruleOf(page, "Google Meet");
     await expect(meet).toHaveCount(1);
-    await meet.getByRole("button", { name: "Ask" }).click();
+    const choice = "What to do with Google Meet";
+    await meet.getByRole("button", { name: `${choice}: Ask` }).click();
     await meet.getByRole("button", { name: "Never ask" }).click();
     await expect
       .poll(() => rules().map((rule) => rule.action))
       .toEqual(["ask", "ignore", "ignore"]);
-    await expect(meet.getByRole("button", { name: "Never ask" })).toBeVisible();
+    await expect(
+      meet.getByRole("button", { name: `${choice}: Never ask` }),
+    ).toBeVisible();
     // The app's own rules can be silenced, not removed.
     await expect(
       meet.getByRole("button", { name: "Remove the rule for Google Meet" }),
@@ -148,6 +199,20 @@ test.describe("meeting settings", () => {
       .getByRole("button", { name: "Remove the rule for Discord" })
       .click();
     await expect(discord).toHaveCount(0);
+  });
+
+  test("an app that has a rule does not get a second one", async ({ page }) => {
+    const { mock } = await openMeetings(page);
+    const form = page.getByRole("form", { name: "Add an app" });
+    await form.getByLabel("Program").fill("Zoom");
+    await expect(form).toContainText("The app will look for Zoom.exe.");
+    await form.getByRole("button", { name: "Add" }).click();
+    await expect(
+      page.getByText("There is already a rule for Zoom"),
+    ).toBeVisible();
+    expect(mock.calls.map((call) => call.cmd)).not.toContain(
+      "meeting_rule_add",
+    );
   });
 
   test("a refused browser rule says what is missing and keeps the form", async ({

@@ -1088,6 +1088,9 @@
         "loadError": "The rules could not be loaded.",
         "saveError": "The rule could not be changed. Try again.",
         "browserNeedsTitle": "For a browser, also fill in the title of the meeting window.",
+        "askAlsoRecords": "“Record without asking” is on: apps set to “Ask” also record by themselves. To keep one from being recorded, choose “Never ask”.",
+        "actionOf": "What to do with {{app}}",
+        "alreadyThere": "There is already a rule for {{app}}. Change its choice in the list above.",
         "form": {
           "heading": "Add an app",
           "program": "Program",
@@ -1096,7 +1099,10 @@
           "windowTitle": "Window title contains",
           "windowTitlePlaceholder": "Only for sites in a browser",
           "action": "What to do",
-          "add": "Add"
+          "add": "Add",
+          "programHintWindows": "If you don't know the name, look in Task Manager, under Details, with the app open.",
+          "programHint": "Write it as the app shows up in the applications folder.",
+          "programFound": "The app will look for {{file}}."
         }
       }
     },

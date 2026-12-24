@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import type { MeetingAppRule } from "@/bindings";
-import { programFile, ruleRows, titlePattern, titleText } from "./meetingRules";
+import {
+  programFile,
+  ruleRows,
+  sameRule,
+  titlePattern,
+  titleText,
+} from "./meetingRules";
 
 const rule = (
   id: string,
@@ -54,6 +60,28 @@ const rule = (
   ]);
   assert.equal(rows.length, 2);
   assert.equal(rows[0]?.action, "ask");
+}
+
+// People write the name of the program, not of its file.
+assert.equal(programFile("Google Chrome", "windows"), "chrome.exe");
+assert.equal(programFile("teams", "windows"), "ms-teams.exe");
+assert.equal(programFile("Zoom", "macos"), "zoom.us.app");
+assert.equal(programFile("Zoom", "windows"), "Zoom.exe");
+assert.equal(programFile("constructor", "windows"), "constructor.exe");
+
+// One program and title have one rule; another title is another rule.
+{
+  const rules = [
+    rule("zoom", "Zoom", { exe: "Zoom.exe" }),
+    rule("meet", "Meet", {
+      exe: "chrome.exe",
+      title_pattern: titlePattern("Meet"),
+    }),
+  ];
+  assert.equal(sameRule(rules, "zoom.exe", "")?.id, "zoom");
+  assert.equal(sameRule(rules, "chrome.exe", " meet ")?.id, "meet");
+  assert.equal(sameRule(rules, "chrome.exe", "Jitsi"), undefined);
+  assert.equal(sameRule(rules, "Discord.exe", ""), undefined);
 }
 
 // Plain text goes to the detector escaped and comes back as typed.

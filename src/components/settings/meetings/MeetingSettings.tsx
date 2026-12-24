@@ -65,10 +65,11 @@ export const MeetingSettings: React.FC = () => {
           description={t(
             "settings.meetingSettings.meeting_toast_position.description",
           )}
-          disabled={isDetectionOff}
           grouped
         >
+          {/* Also places the notices of a recording started by hand. */}
           <Dropdown
+            label={t("settings.meetingSettings.meeting_toast_position.title")}
             options={TOAST_POSITIONS.map((value) => ({
               value,
               label: t(
@@ -82,7 +83,7 @@ export const MeetingSettings: React.FC = () => {
                 value as ToastPosition,
               )
             }
-            disabled={isDetectionOff || isUpdating("meeting_toast_position")}
+            disabled={isUpdating("meeting_toast_position")}
           />
         </SettingContainer>
         <Switch setting="meeting_toast_sound" isDisabled={isDetectionOff} />
@@ -97,6 +98,7 @@ export const MeetingSettings: React.FC = () => {
           grouped
         >
           <Dropdown
+            label={t("settings.meetingSettings.meeting_max_minutes.title")}
             options={LENGTH_LIMITS_MIN.map((minutes) => ({
               value: String(minutes),
               label:
@@ -122,7 +124,11 @@ export const MeetingSettings: React.FC = () => {
         <Switch setting="meeting_consent_reminder" />
       </SettingsGroup>
 
-      <RulesByApp />
+      <RulesByApp
+        startsByItself={
+          !isDetectionOff && settings?.meeting_auto_start === true
+        }
+      />
     </div>
   );
 };

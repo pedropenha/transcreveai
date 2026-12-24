@@ -18,6 +18,7 @@ import {
   RULE_ACTIONS,
   programFile,
   ruleRows,
+  sameRule,
   titlePattern,
   type RuleAction,
   type RuleRow,
@@ -37,7 +38,10 @@ async function dataOf<T>(
 }
 
 /** Rules by app (FR-008-15): ask, start by itself or never ask. */
-export const RulesByApp: React.FC = () => {
+export const RulesByApp: React.FC<{
+  /** "Gravar sem perguntar" is on for every meeting. */
+  startsByItself: boolean;
+}> = ({ startsByItself }) => {
   const { t } = useTranslation();
   const [rules, setRules] = useState<MeetingAppRule[] | null>(null);
   const [hasError, setHasError] = useState(false);
@@ -52,7 +56,13 @@ export const RulesByApp: React.FC = () => {
       setHasError(true);
     }
   }, []);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void load();
+    // The notice of a meeting changes rules too ("nunca perguntar").
+    const reload = () => void load();
+    window.addEventListener("focus", reload);
+    return () => window.removeEventListener("focus", reload);
+  }, [load]);
 
   /** Run a change and read the rules again; false when it did not work. */
   const change = async (action: () => Promise<void>): Promise<boolean> => {
@@ -88,8 +98,17 @@ export const RulesByApp: React.FC = () => {
       }
     });
 
-  const add = (rule: NewRule) =>
-    change(async () => {
+  const add = async (rule: NewRule) => {
+    const existing = sameRule(rules ?? [], rule.program, rule.windowTitle);
+    if (existing !== undefined) {
+      toast.error(
+        t("settings.meetingSettings.rules.alreadyThere", {
+          app: existing.label,
+        }),
+      );
+      return false;
+    }
+    return change(async () => {
       await dataOf(
         commands.meetingRuleAdd(
           rule.program,
@@ -103,6 +122,7 @@ export const RulesByApp: React.FC = () => {
           error.code === "invalid_input" ? "browserNeedsTitle" : "saveError",
       );
     });
+  };
 
   return (
     <>
@@ -110,6 +130,11 @@ export const RulesByApp: React.FC = () => {
         title={t("settings.meetingSettings.rules.title")}
         description={t("settings.meetingSettings.rules.description")}
       >
+        {startsByItself ? (
+          <p className="px-4 py-3 text-sm">
+            {t("settings.meetingSettings.rules.askAlsoRecords")}
+          </p>
+        ) : null}
         {hasError ? (
           <div
             className="flex items-center justify-between px-4 py-3"
@@ -188,6 +213,9 @@ const RuleItem: React.FC<{
             </button>
           ) : null}
           <Dropdown
+            label={t("settings.meetingSettings.rules.actionOf", {
+              app: row.label,
+            })}
             options={options}
             selectedValue={row.action}
             placeholder={t("settings.meetingSettings.rules.mixed")}
@@ -224,6 +252,16 @@ const NewRuleForm: React.FC<{
   const [rule, setRule] = useState(EMPTY_RULE);
   const program = programFile(rule.program, osType);
   const canAdd = program !== "" && !isBusy;
+  const programHint =
+    program === ""
+      ? t(
+          osType === "windows"
+            ? "settings.meetingSettings.rules.form.programHintWindows"
+            : "settings.meetingSettings.rules.form.programHint",
+        )
+      : t("settings.meetingSettings.rules.form.programFound", {
+          file: program,
+        });
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -235,6 +273,7 @@ const NewRuleForm: React.FC<{
   const field = (
     key: "program" | "name" | "windowTitle",
     placeholder: string,
+    hint?: string,
   ) => (
     <label className="block text-sm font-medium">
       <span className="mb-1 block">
@@ -248,6 +287,11 @@ const NewRuleForm: React.FC<{
           setRule((current) => ({ ...current, [key]: event.target.value }))
         }
       />
+      {hint === undefined ? null : (
+        <span className="mt-1 block text-xs font-normal text-text/70">
+          {hint}
+        </span>
+      )}
     </label>
   );
 
@@ -258,7 +302,7 @@ const NewRuleForm: React.FC<{
         aria-label={t("settings.meetingSettings.rules.form.heading")}
         onSubmit={(event) => void submit(event)}
       >
-        {field("program", "Discord")}
+        {field("program", "Discord", programHint)}
         {field(
           "name",
           t("settings.meetingSettings.rules.form.namePlaceholder"),
@@ -272,6 +316,7 @@ const NewRuleForm: React.FC<{
             {t("settings.meetingSettings.rules.form.action")}
           </span>
           <Dropdown
+            label={t("settings.meetingSettings.rules.form.action")}
             options={options}
             selectedValue={rule.action}
             onSelect={(action) =>

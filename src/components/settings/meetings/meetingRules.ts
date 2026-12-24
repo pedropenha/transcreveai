@@ -49,12 +49,49 @@ export function titleText(pattern: string | null): string | null {
     : pattern;
 }
 
+/** Programs whose file is not called what people call the program. */
+const KNOWN_FILES: Partial<Record<string, ReadonlyMap<string, string>>> = {
+  windows: new Map([
+    ["google chrome", "chrome.exe"],
+    ["edge", "msedge.exe"],
+    ["microsoft edge", "msedge.exe"],
+    ["mozilla firefox", "firefox.exe"],
+    ["brave browser", "brave.exe"],
+    ["teams", "ms-teams.exe"],
+    ["microsoft teams", "ms-teams.exe"],
+    ["webex", "CiscoCollabHost.exe"],
+  ]),
+  macos: new Map([
+    ["chrome", "Google Chrome.app"],
+    ["edge", "Microsoft Edge.app"],
+    ["brave", "Brave Browser.app"],
+    ["teams", "Microsoft Teams.app"],
+    ["zoom", "zoom.us.app"],
+  ]),
+};
+
 /** Program file as the detector sees it: "Discord" → "Discord.exe". */
 export function programFile(typed: string, osType: string): string {
   const name = typed.trim().split(/[\\/]/).pop() ?? "";
   if (name === "" || /\.(exe|app)$/i.test(name)) return name;
+  const known = KNOWN_FILES[osType]?.get(name.toLowerCase());
+  if (known !== undefined) return known;
   if (osType === "windows") return `${name}.exe`;
   return osType === "macos" ? `${name}.app` : name;
+}
+
+/** The rule that already answers for this program and window title. */
+export function sameRule(
+  rules: readonly MeetingAppRule[],
+  program: string,
+  windowTitle: string,
+): MeetingAppRule | undefined {
+  const keyOf = (file: string, title: string | null) =>
+    `${file}\n${title ?? ""}`.toLowerCase();
+  const wanted = keyOf(program, windowTitle.trim());
+  return rules.find(
+    (rule) => keyOf(rule.exe, titleText(rule.title_pattern)) === wanted,
+  );
 }
 
 function builtinRow(label: string, rules: readonly MeetingAppRule[]): RuleRow {
