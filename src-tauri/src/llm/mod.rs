@@ -21,6 +21,7 @@
 mod anthropic;
 pub mod claude_session;
 pub mod cli_agent;
+pub(crate) mod endpoint;
 mod http;
 mod openai_compat;
 mod provider;

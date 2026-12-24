@@ -569,9 +569,9 @@ async changeMuteWhileRecordingSetting(enabled: boolean) : Promise<Result<null, C
     else return { status: "error", error: e  as any };
 }
 },
-async changeAppendTrailingSpaceSetting(enabled: boolean) : Promise<Result<null, CommandError>> {
+async changeInsertionSpacingSetting(spacing: InsertionSpacing) : Promise<Result<null, CommandError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("change_append_trailing_space_setting", { enabled }) };
+    return { status: "ok", data: await TAURI_INVOKE("change_insertion_spacing_setting", { spacing }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2321,7 +2321,7 @@ assistant_provider_id?: string | null;
  * the settings patch API; `None` keeps every purpose on the configured
  * model.
  */
-llm_escalation_model?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number; 
+llm_escalation_model?: string | null; mute_while_recording?: boolean; insertion_spacing?: InsertionSpacing; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number; 
 /**
  * Receipt-sequenced paste: restore the clipboard only after the target
  * app actually reads the transcript, instead of after a fixed delay —
@@ -2951,6 +2951,12 @@ export type ImportedModel = { model: ModelInfo; sha256: string }
  * escape hatch — see [`insertion_method_from_legacy`].
  */
 export type InsertionMethod = "auto" | "paste" | "paste_shift_insert" | "type" | "clipboard_only"
+/**
+ * Space around the inserted text (FR-014-01). `Smart` opens the text with a
+ * space only when it continues the previous dictation; `AlwaysTrailing` ends
+ * every text with one (the former `append_trailing_space`).
+ */
+export type InsertionSpacing = "smart" | "always_trailing" | "none"
 /**
  * One AI suggestion card. Proposal material only — it can never carry an
  * approval or become a remote write without going through prepare/execute.

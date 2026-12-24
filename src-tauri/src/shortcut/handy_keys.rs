@@ -59,6 +59,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::{CommandError, CommandErrorCode, CommandResult};
+use crate::insertion_spacing::{self, EditKeyFilter};
 use crate::settings::{self, get_settings, ShortcutActivation, ShortcutBinding};
 use crate::transcription_coordinator::{is_transcribe_binding, SessionPolicy};
 
@@ -207,6 +208,10 @@ impl HandyKeysState {
         let mut listener = Some(listener);
         let mut listener_alive_since = Instant::now();
         let mut matcher = HotkeyMatcher::new();
+        // F014: tells the insertion whether the user edited or moved the caret
+        // since the last dictation. Only a yes/no leaves this thread.
+        let mut edit_keys = EditKeyFilter::default();
+        insertion_spacing::set_signal_alive(true);
         // Watchdog state: when the listener's event channel disconnects its
         // hook thread has died, so we respawn it (reinstalling the OS hooks)
         // under RestartBackoff — which also gives up after too many
@@ -231,6 +236,9 @@ impl HandyKeysState {
                             if crate::input::is_injection_active() {
                                 continue;
                             }
+                            if edit_keys.is_edit(&event, matcher.is_bound_press(&event)) {
+                                insertion_spacing::note_edit();
+                            }
                             for action in matcher.feed(&event, Instant::now()) {
                                 Self::dispatch(&app, &matcher, action);
                             }
@@ -244,7 +252,11 @@ impl HandyKeysState {
                     }
                 }
             }
+            if insertion_spacing::clicked_outside_app() {
+                insertion_spacing::note_edit();
+            }
             if listener_dead {
+                insertion_spacing::set_signal_alive(false);
                 // Dropping the listener joins its hook thread (already dead,
                 // so this is instant). The shared blocking set survives, so
                 // suppression resumes unchanged once the listener is back.
@@ -279,6 +291,7 @@ impl HandyKeysState {
                     Ok(l) => {
                         warn!("handy-keys: keyboard listener restarted after hook thread death");
                         listener = Some(l);
+                        insertion_spacing::set_signal_alive(true);
                         listener_alive_since = Instant::now();
                     }
                     Err(e) => match backoff.next_delay(None) {
@@ -337,6 +350,7 @@ impl HandyKeysState {
             }
         }
 
+        insertion_spacing::set_signal_alive(false);
         info!("handy-keys manager thread stopped");
     }
 

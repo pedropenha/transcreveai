@@ -24,9 +24,9 @@ use crate::commands::{CommandError, CommandErrorCode, CommandResult};
 use crate::settings::APPLE_INTELLIGENCE_DEFAULT_MODEL_ID;
 use crate::settings::{
     self, get_settings, AutoSubmitKey, ClipboardHandling, FlowbarEdge, FlowbarFollow,
-    FlowbarVisibility, InsertionMethod, KeyboardImplementation, LLMPrompt, NewlineMode,
-    OverlayPosition, OverlayStyle, PasteMethod, ShortcutActivation, ShortcutBinding, SoundTheme,
-    Theme, TypingTool, VadBackend, APPLE_INTELLIGENCE_PROVIDER_ID,
+    FlowbarVisibility, InsertionMethod, InsertionSpacing, KeyboardImplementation, LLMPrompt,
+    NewlineMode, OverlayPosition, OverlayStyle, PasteMethod, ShortcutActivation, ShortcutBinding,
+    SoundTheme, Theme, TypingTool, VadBackend, APPLE_INTELLIGENCE_PROVIDER_ID,
 };
 use crate::tray;
 
@@ -1347,7 +1347,9 @@ pub fn change_post_process_base_url_setting(
         ));
     }
 
-    provider.base_url = base_url;
+    crate::llm::endpoint::validate_base_url(&base_url)
+        .map_err(|e| CommandError::new(CommandErrorCode::InvalidInput, e.to_string()))?;
+    provider.base_url = base_url.trim().to_string();
     settings::write_settings(&app, settings);
     Ok(())
 }
@@ -1569,9 +1571,12 @@ pub fn change_mute_while_recording_setting(app: AppHandle, enabled: bool) -> Com
 
 #[tauri::command]
 #[specta::specta]
-pub fn change_append_trailing_space_setting(app: AppHandle, enabled: bool) -> CommandResult<()> {
+pub fn change_insertion_spacing_setting(
+    app: AppHandle,
+    spacing: InsertionSpacing,
+) -> CommandResult<()> {
     let mut settings = settings::get_settings(&app);
-    settings.append_trailing_space = enabled;
+    settings.insertion_spacing = spacing;
     settings::write_settings(&app, settings);
     Ok(())
 }

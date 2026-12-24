@@ -325,6 +325,18 @@ pub enum ClipboardHandling {
     CopyToClipboard,
 }
 
+/// Space around the inserted text (FR-014-01). `Smart` opens the text with a
+/// space only when it continues the previous dictation; `AlwaysTrailing` ends
+/// every text with one (the former `append_trailing_space`).
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum InsertionSpacing {
+    #[default]
+    Smart,
+    AlwaysTrailing,
+    None,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum AutoSubmitKey {
@@ -647,7 +659,7 @@ pub struct AppSettings {
     #[serde(default)]
     pub mute_while_recording: bool,
     #[serde(default)]
-    pub append_trailing_space: bool,
+    pub insertion_spacing: InsertionSpacing,
     #[serde(default = "default_app_language")]
     pub app_language: String,
     #[serde(default = "default_theme")]
@@ -1547,7 +1559,7 @@ pub fn get_default_settings() -> AppSettings {
         assistant_provider_id: None,
         llm_escalation_model: None,
         mute_while_recording: false,
-        append_trailing_space: false,
+        insertion_spacing: InsertionSpacing::default(),
         app_language: default_app_language(),
         theme: default_theme(),
         experimental_enabled: false,
@@ -1897,6 +1909,20 @@ fn apply_settings_migrations(
         let migrated = insertion_method_from_legacy(settings.paste_method);
         if migrated != settings.insertion_method {
             settings.insertion_method = migrated;
+            updated = true;
+        }
+    }
+
+    // One-time spacing migration (FR-014-01): the retired `append_trailing_space`
+    // toggle. Whoever had it on keeps exactly what they had; everyone else gets
+    // `smart`, already the default.
+    if settings_value.get("insertion_spacing").is_none() {
+        let had_trailing_space = settings_value
+            .get("append_trailing_space")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        if had_trailing_space {
+            settings.insertion_spacing = InsertionSpacing::AlwaysTrailing;
             updated = true;
         }
     }
@@ -2685,6 +2711,36 @@ mod tests {
             serde_json::from_value(stored.clone()).expect("store must parse");
         apply_settings_migrations(&mut settings, &stored);
         assert_eq!(settings.insertion_method, InsertionMethod::Type);
+    }
+
+    /// AC-014-07: the retired toggle keeps its behavior; a store that never
+    /// used it gets `smart`, and an explicit new key always wins.
+    #[test]
+    fn insertion_spacing_migrates_from_append_trailing_space() {
+        for (append, explicit, expected) in [
+            (Some(true), None, InsertionSpacing::AlwaysTrailing),
+            (Some(false), None, InsertionSpacing::Smart),
+            (None, None, InsertionSpacing::Smart),
+            (Some(true), Some("none"), InsertionSpacing::None),
+        ] {
+            let mut stored = default_settings_json();
+            let map = stored.as_object_mut().unwrap();
+            map.remove("insertion_spacing");
+            if let Some(append) = append {
+                map.insert("append_trailing_space".into(), serde_json::json!(append));
+            }
+            if let Some(explicit) = explicit {
+                map.insert("insertion_spacing".into(), serde_json::json!(explicit));
+            }
+
+            let mut settings: AppSettings =
+                serde_json::from_value(stored.clone()).expect("store must parse");
+            apply_settings_migrations(&mut settings, &stored);
+            assert_eq!(
+                settings.insertion_spacing, expected,
+                "append={append:?} explicit={explicit:?}"
+            );
+        }
     }
 
     /// Users on a removed locale (e.g. the retired bare `pt`, or `de`) are

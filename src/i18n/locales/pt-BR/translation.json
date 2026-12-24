@@ -501,6 +501,15 @@
           "copyToClipboard": "Copiar para Área de Transferência"
         }
       },
+      "insertionSpacing": {
+        "title": "Espaço entre Ditados",
+        "description": "Automático: coloca um espaço quando você dita de novo logo depois do texto anterior, na mesma janela. Sempre no fim: termina todo texto com um espaço.",
+        "options": {
+          "smart": "Automático",
+          "alwaysTrailing": "Sempre no fim",
+          "none": "Nunca"
+        }
+      },
       "autoSubmit": {
         "title": "Envio automático",
         "description": "Envia automaticamente a combinação de teclas selecionada após a inserção do texto. Cmd+Enter aplica-se no macOS, enquanto Windows/Linux usam Super+Enter.",
@@ -647,7 +656,8 @@
         "baseUrl": {
           "title": "URL Base",
           "description": "URL base da API para o provedor selecionado. Apenas o provedor personalizado pode ser editado.",
-          "placeholder": "https://api.openai.com/v1"
+          "placeholder": "https://api.openai.com/v1",
+          "insecure": "Use um endereço https://. Endereços http:// só são aceitos para um servidor neste computador."
         },
         "apiKey": {
           "title": "Chave da API",
@@ -873,10 +883,6 @@
       "muteWhileRecording": {
         "label": "Silenciar Durante Gravação",
         "description": "Silenciar áudio do sistema durante a gravação"
-      },
-      "appendTrailingSpace": {
-        "label": "Adicionar Espaço Final",
-        "description": "Adicionar um espaço após a transcrição colada"
       },
       "keyboardImplementation": {
         "title": "Implementação do Teclado",

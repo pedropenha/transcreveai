@@ -501,6 +501,15 @@
           "copyToClipboard": "Copy to Clipboard"
         }
       },
+      "insertionSpacing": {
+        "title": "Space Between Dictations",
+        "description": "Automatic: adds a space when you dictate again right after the previous text, in the same window. Always at the end: ends every text with a space.",
+        "options": {
+          "smart": "Automatic",
+          "alwaysTrailing": "Always at the end",
+          "none": "Never"
+        }
+      },
       "autoSubmit": {
         "title": "Auto Submit",
         "description": "Automatically send the selected key combination after text insertion. Cmd+Enter applies on macOS, while Windows/Linux use Super+Enter.",
@@ -647,7 +656,8 @@
         "baseUrl": {
           "title": "Base URL",
           "description": "API base URL for the selected provider. Only the custom provider can be edited.",
-          "placeholder": "https://api.openai.com/v1"
+          "placeholder": "https://api.openai.com/v1",
+          "insecure": "Use an https:// address. http:// is only accepted for a server on this computer."
         },
         "apiKey": {
           "title": "API Key",
@@ -887,10 +897,6 @@
       "muteWhileRecording": {
         "label": "Mute While Recording",
         "description": "Mute system audio during recording"
-      },
-      "appendTrailingSpace": {
-        "label": "Append Trailing Space",
-        "description": "Add a space after pasted transcription"
       },
       "keyboardImplementation": {
         "title": "Keyboard Implementation",

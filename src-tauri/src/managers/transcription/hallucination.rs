@@ -317,17 +317,41 @@ pub(super) fn filter_spans(spans: &[PhantomSpan], samples: &[f32], sample_rate: 
             );
             continue;
         }
-        // O motor nem sempre abre o segmento com espaço: sem o separador, a
-        // última palavra de um gruda na primeira do seguinte ("baixarPerfeito").
-        let glued = !kept.is_empty()
-            && !kept.ends_with(char::is_whitespace)
-            && !span.text.starts_with(char::is_whitespace);
-        if glued {
-            kept.push(' ');
-        }
-        kept.push_str(&span.text);
+        push_segment(&mut kept, &span.text);
     }
     kept
+}
+
+/// Acrescenta um segmento do motor ao texto. O motor nem sempre abre o segmento
+/// com espaço: sem o separador, a última palavra de um gruda na primeira do
+/// seguinte ("baixarPerfeito").
+fn push_segment(text: &mut String, segment: &str) {
+    let glued = !text.is_empty()
+        && !text.ends_with(char::is_whitespace)
+        && !segment.starts_with(char::is_whitespace);
+    if glued {
+        text.push(' ');
+    }
+    text.push_str(segment);
+}
+
+/// FR-014-12: o texto final do streaming com os segmentos separados, como no
+/// caminho em lote. `full` continua valendo quando os segmentos não contam a
+/// mesma história (ausentes, parciais ou reescritos pelo motor).
+pub(super) fn separate_segments<'a>(
+    full: String,
+    segments: impl IntoIterator<Item = &'a str>,
+) -> String {
+    let mut joined = String::with_capacity(full.len());
+    for segment in segments {
+        push_segment(&mut joined, segment);
+    }
+    let visible = |text: &str| -> String { text.split_whitespace().collect() };
+    if visible(&joined) == visible(&full) {
+        joined
+    } else {
+        full
+    }
 }
 
 #[cfg(test)]
@@ -510,6 +534,20 @@ mod tests {
         // Janela fora do buffer é "energia desconhecida".
         assert_eq!(window_rms(&samples, 16_000, 9_000, 12_000), None);
         assert_eq!(window_rms(&[], 16_000, 0, 1_000), None);
+    }
+
+    #[test]
+    fn streaming_segments_are_separated_like_the_batch_path() {
+        let separate =
+            |full: &str, segments: &[&str]| separate_segments(full.to_string(), segments.to_vec());
+        assert_eq!(
+            separate("vou baixarPerfeito", &["vou baixar", "Perfeito"]),
+            "vou baixar Perfeito"
+        );
+        assert_eq!(separate("um dois", &["um", " dois"]), "um dois");
+        // Segmentos ausentes ou diferentes: vale o texto do motor.
+        assert_eq!(separate("um dois", &[]), "um dois");
+        assert_eq!(separate("um dois três", &["um", "dois"]), "um dois três");
     }
 
     #[test]

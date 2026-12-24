@@ -2,9 +2,13 @@ use crate::input::{self, EnigoState};
 use crate::insertion::{
     self, ClipboardOnlyWarning, InsertionContext, InsertionPlan, InsertionReport, InsertionStatus,
 };
+use crate::insertion_spacing;
 #[cfg(target_os = "linux")]
 use crate::settings::TypingTool;
-use crate::settings::{get_settings, AutoSubmitKey, ClipboardHandling, NewlineMode, PasteMethod};
+use crate::settings::{
+    get_settings, AppSettings, AutoSubmitKey, ClipboardHandling, InsertionSpacing, NewlineMode,
+    PasteMethod,
+};
 use enigo::{Direction, Enigo, Key, Keyboard};
 use log::info;
 use std::process::Command;
@@ -824,7 +828,9 @@ pub(crate) fn send_auto_submit_key_guarded(
     std::thread::sleep(Duration::from_millis(50));
     with_enigo(app_handle, |enigo| {
         send_return_key_guarded(enigo, settings.auto_submit_key, can_deliver)
-    })
+    })?;
+    insertion_spacing::forget_insertion();
+    Ok(())
 }
 
 /// Paste text into the focused window using the configured `insertion_method`
@@ -845,7 +851,7 @@ pub(crate) fn send_auto_submit_key_guarded(
 /// `failed` + `error`) so the pipeline can record them in history
 /// (FR-005-11) — the function itself never fails.
 pub fn paste(text: String, app_handle: AppHandle) -> InsertionReport {
-    paste_dispatch(text, app_handle, None, None)
+    paste_dispatch(text, app_handle, None, None, InsertionKind::Reinsertion)
 }
 
 /// Session variant of [`paste`]: consumes the window token captured at
@@ -853,7 +859,13 @@ pub fn paste(text: String, app_handle: AppHandle) -> InsertionReport {
 /// "the window that was focused when the user stopped talking", not whatever
 /// a background `paste_last` happens to see.
 pub(crate) fn paste_for_session(text: String, app_handle: AppHandle) -> InsertionReport {
-    paste_dispatch(text, app_handle, insertion::take_session_window(), None)
+    paste_dispatch(
+        text,
+        app_handle,
+        insertion::take_session_window(),
+        None,
+        InsertionKind::Dictation,
+    )
 }
 
 fn check_delivery(guard: Option<&dyn Fn() -> Result<(), String>>) -> Result<(), String> {
@@ -872,7 +884,54 @@ pub(crate) fn paste_for_translation(
         app_handle,
         insertion::take_session_window(),
         Some(can_deliver),
+        InsertionKind::Dictation,
     )
+}
+
+/// Whether an insertion continues the user's dictation (F014) or re-inserts an
+/// older text, which never gets a space of its own (FR-014-05).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum InsertionKind {
+    Dictation,
+    Reinsertion,
+}
+
+/// Shape the text for `insertion_spacing`. Only insertions that type or paste
+/// into the target get the leading space: a copied text has no "before", and an
+/// external script receives exactly what was dictated.
+fn apply_insertion_spacing(
+    text: &str,
+    spacing: InsertionSpacing,
+    kind: InsertionKind,
+    plan: &InsertionPlan,
+    window_id: Option<usize>,
+) -> String {
+    match spacing {
+        InsertionSpacing::AlwaysTrailing => format!("{text} "),
+        InsertionSpacing::Smart
+            if kind == InsertionKind::Dictation
+                && matches!(plan, InsertionPlan::Paste(_) | InsertionPlan::Type { .. }) =>
+        {
+            insertion_spacing::with_continuation_space(window_id, text)
+        }
+        InsertionSpacing::Smart | InsertionSpacing::None => text.to_string(),
+    }
+}
+
+/// Remember where the text landed, for the space of the next dictation.
+fn track_insertion(
+    report: &InsertionReport,
+    window_id: Option<usize>,
+    text: &str,
+    submitted: bool,
+) {
+    match report.status {
+        InsertionStatus::Inserted => {
+            insertion_spacing::record_insertion(window_id, text, submitted)
+        }
+        InsertionStatus::Failed => insertion_spacing::forget_insertion(),
+        InsertionStatus::Copied => {}
+    }
 }
 
 fn paste_dispatch(
@@ -880,19 +939,10 @@ fn paste_dispatch(
     app_handle: AppHandle,
     session_window: Option<usize>,
     can_deliver: Option<&dyn Fn() -> Result<(), String>>,
+    kind: InsertionKind,
 ) -> InsertionReport {
     let settings = get_settings(&app_handle);
-    let clipboard_handling = settings.clipboard_handling;
-    let paste_delay_ms = settings.paste_delay_ms;
-    let paste_delay_after_ms = settings.paste_delay_after_ms;
     let requested = settings.insertion_method;
-
-    // Append trailing space if setting is enabled
-    let text = if settings.append_trailing_space {
-        format!("{} ", text)
-    } else {
-        text
-    };
 
     let target = insertion::probe_foreground_target();
     let plan = insertion::resolve_plan(&InsertionContext {
@@ -905,11 +955,38 @@ fn paste_dispatch(
         session_window,
         target: target.clone(),
     });
+    let text = apply_insertion_spacing(
+        &text,
+        settings.insertion_spacing,
+        kind,
+        &plan,
+        target.window_id,
+    );
 
     info!(
         "Insertion plan {plan:?} (requested {requested:?}, exe {:?}, delay before: {}ms, delay after: {}ms)",
-        target.exe_name, paste_delay_ms, paste_delay_after_ms
+        target.exe_name, settings.paste_delay_ms, settings.paste_delay_after_ms
     );
+
+    let submitted = settings.auto_submit && plan.sends_auto_submit();
+    let report = deliver(&text, app_handle, &settings, plan, &target, can_deliver);
+    track_insertion(&report, target.window_id, &text, submitted);
+    report
+}
+
+/// Carry out `plan` and report the outcome.
+fn deliver(
+    text: &str,
+    app_handle: AppHandle,
+    settings: &AppSettings,
+    plan: InsertionPlan,
+    target: &insertion::ForegroundTarget,
+    can_deliver: Option<&dyn Fn() -> Result<(), String>>,
+) -> InsertionReport {
+    let clipboard_handling = settings.clipboard_handling;
+    let paste_delay_ms = settings.paste_delay_ms;
+    let paste_delay_after_ms = settings.paste_delay_after_ms;
+    let requested = settings.insertion_method;
 
     let started = Instant::now();
     let result = if let Err(error) = check_delivery(can_deliver) {
@@ -919,7 +996,7 @@ fn paste_dispatch(
             InsertionPlan::ClipboardOnly(reason) => {
                 // FR-005-07/08/09: nothing is injected — copy, warn loudly, and
                 // tell the frontend why (AC-005-05's "aviso").
-                let write = write_text_to_clipboard(&app_handle, &text);
+                let write = write_text_to_clipboard(&app_handle, text);
                 let warning = ClipboardOnlyWarning {
                     reason,
                     exe_name: target.exe_name.clone(),
@@ -949,7 +1026,7 @@ fn paste_dispatch(
                 if settings.reliable_paste && can_deliver.is_none() {
                     let reliable_result = with_enigo(&app_handle, |enigo| {
                         crate::paste_tx::try_reliable_paste(
-                            &text,
+                            text,
                             &app_handle,
                             &chord,
                             enigo,
@@ -977,7 +1054,7 @@ fn paste_dispatch(
                     }
                 }
                 paste_via_clipboard(
-                    &text,
+                    text,
                     &app_handle,
                     &chord,
                     paste_delay_ms,
@@ -994,7 +1071,7 @@ fn paste_dispatch(
                     with_enigo(&app_handle, |enigo| {
                         insertion::type_text_direct_guarded(
                             enigo,
-                            &text,
+                            text,
                             newline_mode,
                             char_delay_ms,
                             guard,
@@ -1003,7 +1080,7 @@ fn paste_dispatch(
                     })
                 } else {
                     paste_direct(
-                        &text,
+                        text,
                         &app_handle,
                         newline_mode,
                         char_delay_ms,
@@ -1022,7 +1099,7 @@ fn paste_dispatch(
                     .as_ref()
                     .filter(|p| !p.is_empty())
                 {
-                    Some(script_path) => paste_via_external_script(&text, script_path),
+                    Some(script_path) => paste_via_external_script(text, script_path),
                     None => Err("External script path is not configured".to_string()),
                 }
             }
@@ -1053,7 +1130,7 @@ fn paste_dispatch(
         && clipboard_handling == ClipboardHandling::CopyToClipboard
         && check_delivery(can_deliver).is_ok()
     {
-        if let Err(e) = write_text_to_clipboard(&app_handle, &text) {
+        if let Err(e) = write_text_to_clipboard(&app_handle, text) {
             log::warn!("Insertion succeeded, but copy-to-clipboard failed: {e}");
             error.get_or_insert(e);
         }
@@ -1085,6 +1162,25 @@ fn paste_dispatch(
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    /// FR-014-05 / AC-014-07: the leading space belongs to `smart` dictations
+    /// that are typed or pasted; `always_trailing` keeps the old behavior.
+    #[test]
+    fn insertion_spacing_only_shapes_what_the_setting_asks_for() {
+        let paste = InsertionPlan::Paste(PasteMethod::CtrlV);
+        let copy = InsertionPlan::ClipboardOnly(insertion::ClipboardOnlyReason::Requested);
+        let shape = |spacing, kind, plan: &InsertionPlan| {
+            apply_insertion_spacing("Oi.", spacing, kind, plan, None)
+        };
+        for kind in [InsertionKind::Dictation, InsertionKind::Reinsertion] {
+            for plan in [paste, copy, InsertionPlan::ExternalScript] {
+                assert_eq!(shape(InsertionSpacing::AlwaysTrailing, kind, &plan), "Oi. ");
+                assert_eq!(shape(InsertionSpacing::None, kind, &plan), "Oi.");
+                // No previous insertion in this window: nothing to continue.
+                assert_eq!(shape(InsertionSpacing::Smart, kind, &plan), "Oi.");
+            }
+        }
+    }
 
     #[test]
     fn translation_guard_rechecks_cancel_and_restores_before_return() {

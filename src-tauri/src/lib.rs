@@ -17,6 +17,7 @@ mod dictation_origin;
 mod helpers;
 mod input;
 mod insertion;
+mod insertion_spacing;
 mod llm;
 mod llm_client;
 mod managers;
@@ -996,7 +997,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             shortcut::suspend_all_bindings,
             shortcut::resume_all_bindings,
             shortcut::change_mute_while_recording_setting,
-            shortcut::change_append_trailing_space_setting,
+            shortcut::change_insertion_spacing_setting,
             shortcut::change_lazy_stream_close_setting,
             shortcut::change_vad_enabled_setting,
             shortcut::change_vad_backend_setting,

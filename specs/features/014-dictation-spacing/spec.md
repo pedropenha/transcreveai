@@ -35,7 +35,7 @@ Evidência local (somente leitura, 2026-12-24, app 1.0.5-beta.2 com Parakeet v3)
   1. a última inserção foi concluída (`inserted`) na **mesma janela**;
   2. ela aconteceu há no máximo 120 s (`SPACING_CONTINUATION_WINDOW`);
   3. ela não terminou em espaço ou quebra de linha, nem disparou Enter ("enviar" ou envio automático);
-  4. o usuário não editou nem navegou desde então (Enter, Tab, Esc, Backspace, Delete, setas, Home/End ou clique do mouse);
+  4. o usuário não editou nem navegou desde então (Espaço, Enter, Tab, Esc, Backspace, Delete, setas, Home/End, Page Up/Down, qualquer atalho com Ctrl/Alt/Win ou clique do mouse). Não contam: letras digitadas, os atalhos do próprio app, Alt+Tab (o cursor do texto não sai do lugar) e cliques nas janelas do próprio app, como a Flow Bar;
   5. o novo texto não começa com pontuação de fechamento (`, . ; : ! ? ) ] } …`) nem com quebra de linha.
 - **FR-014-03** (P0) A decisão é uma **função pura** (contexto da última inserção + novo texto → prefixo), aplicada no ponto de inserção (`clipboard.rs`), nunca no pipeline. O histórico guarda o texto sem o espaço acrescentado.
 - **FR-014-04** (P0) O sinal da condição 4 guarda só um booleano "houve edição ou navegação". Nenhuma tecla é armazenada (NFR-002-03). Se o sinal não estiver disponível na plataforma, a condição conta como **não atendida** e nenhum espaço é inserido.
@@ -68,4 +68,4 @@ Evidência local (somente leitura, 2026-12-24, app 1.0.5-beta.2 com Parakeet v3)
 ## Perguntas em aberto
 
 - `[NEEDS CLARIFICATION]` Exemplos reais do usuário: o espaço falta **entre** dois ditados ou **no meio** de um? **Proposta**: tratar A e C de qualquer forma e fechar o AC-014-08 quando os exemplos chegarem.
-- `[NEEDS CLARIFICATION]` O ouvinte de teclado (`handy-keys`) já entrega eventos crus de tecla e tem suporte a botões do mouse; falta confirmar que o clique esquerdo chega no Windows com os atalhos ativos. **Proposta**: primeira verificação da T-121. Se faltar, usar mudança de foco ou de cursor como sinal, porque sem sinal a FR-014-04 desliga o espaço e a correção perde o efeito.
+- **Resolvido em 2026-12-24 (T-121)**: no Windows, o `handy-keys` só informa clique esquerdo ou direito com Ctrl, Shift, Alt ou Win pressionado. O clique é lido direto do Windows (`GetAsyncKeyState`), no laço que já roda a cada 10 ms. No macOS e no Linux esse sinal e o identificador da janela não existem, então `smart` não acrescenta espaço (FR-014-04); quem precisar usa `always_trailing`.
