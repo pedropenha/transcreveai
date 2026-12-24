@@ -26,7 +26,7 @@ O texto final precisa aparecer onde o cursor está, em qualquer app (nativo, Ele
 ## Requisitos funcionais
 
 - **FR-005-01** Antes de injetar, **esperar a liberação física** de todas as teclas do atalho (até 500 ms, consultando `GetAsyncKeyState`); se ainda houver modificadores pressionados, injetar key-ups sintéticos. Evita que `Win` + `V` abra o histórico da área de transferência ou `Ctrl+Alt+V` dispare atalhos.
-- **FR-005-02** Salvar o conteúdo atual do clipboard (todos os formatos que for possível ler: texto, HTML, RTF, imagem, lista de arquivos). Se não for possível salvar algum formato, avisar no log e seguir.
+- **FR-005-02** Salvar o conteúdo atual do clipboard (todos os formatos que for possível ler: texto, HTML, RTF, imagem, lista de arquivos). Se não for possível salvar algum formato, avisar no log e seguir. Metafiles não são salvos: os bytes guardam um identificador que morre com o conteúdo do clipboard.
 - **FR-005-03** Escrever o texto (`CF_UNICODETEXT`) marcado para **não entrar no histórico/nuvem do clipboard do Windows** (formatos `ExcludeClipboardContentFromMonitorProcessing` e `CanIncludeInClipboardHistory = 0`).
 - **FR-005-04** Enviar a combinação de colar; aguardar `paste_delay_ms` (padrão 120 ms, configurável por perfil) e restaurar o clipboard **somente se** `GetClipboardSequenceNumber` indicar que ninguém mais o alterou depois de nós.
 - **FR-005-05** Modo `type`: taxa configurável (padrão sem atraso; 5 ms/char para RDP); `\n` enviado como `Enter` ou `Shift+Enter` conforme `newline_mode` do perfil (chats onde Enter envia).
