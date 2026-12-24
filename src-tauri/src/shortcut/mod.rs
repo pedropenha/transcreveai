@@ -1520,6 +1520,13 @@ pub async fn fetch_post_process_models(
         }
     }
 
+    if crate::llm::router::is_blocked_offline(&settings, provider) {
+        return Err(CommandError::new(
+            CommandErrorCode::Provider,
+            "Offline mode is on",
+        ));
+    }
+
     // Get the API key from the OS credential vault — never from settings
     // (FR-011-01). The value only exists to build this request.
     let api_key = crate::secrets::provider_api_key(&app, &provider_id).unwrap_or_default();

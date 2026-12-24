@@ -12,6 +12,7 @@ mod connectors;
 pub use connector_mcp::run_stdio as run_connectors_mcp;
 mod clipboard;
 mod commands;
+mod data_erasure;
 pub mod db;
 mod dictation_origin;
 mod helpers;
@@ -392,18 +393,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 tray::update_tray_menu(app);
             }
             "offline_mode" => {
-                let mut settings = settings::get_settings(app);
-                settings.offline_mode = !settings.offline_mode;
-                let enabled = settings.offline_mode;
-                settings::write_settings(app, settings);
-                let _ = app.emit(
-                    "settings-changed",
-                    serde_json::json!({
-                        "setting": "offline_mode",
-                        "value": enabled
-                    }),
-                );
-                tray::update_tray_menu(app);
+                let is_offline = settings::get_settings(app).offline_mode;
+                commands::privacy::set_offline_mode(app, !is_offline);
             }
             "check_updates" => {
                 let settings = settings::get_settings(app);
@@ -1175,6 +1166,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::connector_mcp::mcp_pair,
             commands::connector_mcp::mcp_revoke,
             commands::connector_mcp::mcp_config,
+            commands::privacy::change_offline_mode_setting,
+            commands::privacy::data_erase_request,
+            commands::privacy::data_erase_take_outcome,
             helpers::clamshell::is_laptop,
         ])
         .events(collect_events![
@@ -1602,6 +1596,11 @@ pub fn run(cli_args: CliArgs) {
         .invoke_handler(invoke_handler)
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
+
+    // Before anything reads the settings: once read, they would be written back.
+    if !headless_mode {
+        data_erasure::run_pending(app.handle());
+    }
 
     // Must sit between build() and run(): see the doc comment.
     #[cfg(target_os = "macos")]

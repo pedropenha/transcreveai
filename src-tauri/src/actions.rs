@@ -222,6 +222,13 @@ async fn post_process_transcription(
         return None;
     }
 
+    // A retry or a request from the command line may ask for it after the user
+    // turned it off, and the Privacy page says nothing is sent then.
+    if !settings.post_process_enabled {
+        debug!("Post-processing skipped because it is turned off");
+        return None;
+    }
+
     let provider = match settings.active_post_process_provider().cloned() {
         Some(provider) => provider,
         None => {
@@ -229,6 +236,11 @@ async fn post_process_transcription(
             return None;
         }
     };
+
+    if crate::llm::router::is_blocked_offline(settings, &provider) {
+        debug!("Post-processing skipped because offline mode is on");
+        return None;
+    }
 
     let model = settings
         .post_process_models

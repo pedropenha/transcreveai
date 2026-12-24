@@ -40,6 +40,9 @@ import { SessionLimits } from "../SessionLimits";
 import { TranslatedDictationSettings } from "../TranslatedDictationSettings";
 import type { SettingsPage } from "./settingsNav";
 import { MeetingSettings } from "../meetings/MeetingSettings";
+import { EraseAllData } from "../privacy/EraseAllData";
+import { OfflineMode } from "../privacy/OfflineMode";
+import { SentOverview } from "../privacy/SentOverview";
 import { ConnectorSettings } from "../connectors/ConnectorSettings";
 
 const GeneralPage: React.FC = () => {
@@ -177,6 +180,10 @@ const PrivacyPage: React.FC = () => {
   const { t } = useTranslation();
   return (
     <div className="st-stack">
+      <SettingsGroup title={t("settingsHub.groups.connection")}>
+        <OfflineMode />
+      </SettingsGroup>
+      <SentOverview />
       <SettingsGroup title={t("settingsHub.groups.retention")}>
         <HistoryLimit descriptionMode="tooltip" grouped />
         <RecordingRetentionPeriodSelector descriptionMode="tooltip" grouped />
@@ -184,6 +191,7 @@ const PrivacyPage: React.FC = () => {
       <SettingsGroup title={t("settingsHub.groups.clipboard")}>
         <ClipboardHandlingSetting descriptionMode="tooltip" grouped />
       </SettingsGroup>
+      <EraseAllData />
     </div>
   );
 };

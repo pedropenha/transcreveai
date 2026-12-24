@@ -12,6 +12,7 @@ pub mod meeting_rules;
 pub mod meeting_settings;
 pub mod models;
 pub mod notes;
+pub mod privacy;
 pub mod secrets;
 pub mod text_pipeline;
 pub mod toast;

@@ -1106,7 +1106,74 @@
         }
       }
     },
-    "saveFailed": "The change could not be saved. Try again."
+    "saveFailed": "The change could not be saved. Try again.",
+    "privacy": {
+      "offline": {
+        "title": "Offline mode",
+        "description": "The app uses no AI on the internet and no connected service, and does not look for new versions. Dictation and meetings keep working."
+      },
+      "sent": {
+        "title": "What is sent",
+        "description": "According to your settings right now.",
+        "destination": {
+          "never": "Never leaves this computer",
+          "nothing": "Nothing of yours is sent",
+          "off": "Off: nothing is sent",
+          "blocked": "Blocked by offline mode",
+          "local": "Stays on this computer",
+          "sent": "Sent to {{to}}",
+          "sentOrStandIn": "Sent to {{to}}. If the sign-in expires, to {{standIns}}",
+          "checking": "Checking…",
+          "unknown": "Could not be checked"
+        },
+        "items": {
+          "audio": {
+            "title": "Audio of dictations and meetings",
+            "description": "The transcription is made here, on your computer."
+          },
+          "dictation": {
+            "title": "Dictated text, to improve it with AI",
+            "description": "Only when you use the shortcut to dictate with AI."
+          },
+          "summary": {
+            "title": "Meeting transcript and notes, for the summary",
+            "description": "The meeting title as well."
+          },
+          "assistant": {
+            "title": "Questions to the assistant",
+            "description": "Excerpts of your recent dictations and meetings go along."
+          },
+          "connections": {
+            "title": "Items for connected services",
+            "description": "Only what you send to them."
+          },
+          "downloads": {
+            "title": "Voice models and new versions",
+            "description": "The app only downloads the files. Nothing of yours goes along."
+          }
+        }
+      },
+      "erase": {
+        "group": "Your data",
+        "title": "Erase all data",
+        "description": "Leaves the app as it was on the first day.",
+        "open": "Erase everything",
+        "what": "Dictations, meetings, notes, audio, the dictionary, settings, keys and connections will be erased. This can't be undone.",
+        "outside": "What you already exported or sent to other services is not erased.",
+        "includeModels": "Also erase the app's voice models. They will have to be downloaded again to use the app.",
+        "word": "ERASE",
+        "typeWord": "Type {{word}} to confirm",
+        "confirm": "Erase and restart",
+        "erasing": "Erasing…",
+        "done": "All the data was erased.",
+        "incomplete": "Almost everything was erased, but some files were in use. Use “Erase all data” once more.",
+        "keysLeft": "Your data was erased, but the system's password vault did not answer. If you used AI keys or connected services, revoke that access on each service's site.",
+        "errors": {
+          "busy": "Finish the dictation or meeting in progress and try again.",
+          "other": "The data could not be erased. Nothing was erased. Try again."
+        }
+      }
+    }
   },
   "footer": {
     "checkingUpdates": "Checking for updates...",
@@ -1205,6 +1272,7 @@
     "loading": "Loading...",
     "delete": "Delete",
     "close": "Close",
+    "cancel": "Cancel",
     "open": "Open",
     "copy": "Copy",
     "clear": "Clear",
@@ -1489,7 +1557,8 @@
       "assistant": "Assistant",
       "summary": "Meeting summary (LLM)",
       "diagnostics": "Diagnostics and data",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "connection": "Connection"
     },
     "assistant": {
       "provider": {
@@ -1561,7 +1630,7 @@
       },
       "privacy": {
         "title": "Privacy",
-        "description": "What stays on this computer and for how long."
+        "description": "What leaves this computer, what is kept on it and how to erase it."
       },
       "advanced": {
         "title": "Advanced",

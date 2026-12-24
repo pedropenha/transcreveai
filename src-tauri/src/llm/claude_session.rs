@@ -228,7 +228,7 @@ pub fn init(app: &AppHandle) {
 
 /// Probe the sign-in and react (toast / resume pending summaries).
 pub async fn check(app: &AppHandle) {
-    if !summary_uses_claude(app) {
+    if !summary_uses_claude(app) || get_settings(app).offline_mode {
         return;
     }
     let config = get_settings(app).cli_agent_config(CLAUDE_PROVIDER_ID);
@@ -254,6 +254,9 @@ pub fn report_login_failure(app: &AppHandle, meeting_id: &str) {
 /// The **Reconectar** button: run the browser sign-in and wait for it.
 /// Returns once the sign-in started; completion is reported by toasts.
 pub async fn reconnect(app: &AppHandle) -> Result<(), crate::llm::LlmError> {
+    if get_settings(app).offline_mode {
+        return Err(crate::llm::LlmError::Offline);
+    }
     let Some(session) = app.try_state::<ClaudeSession>() else {
         return Err(crate::llm::LlmError::Provider(
             "Claude session tracking is not running".into(),

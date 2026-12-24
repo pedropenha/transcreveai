@@ -1106,7 +1106,74 @@
         }
       }
     },
-    "saveFailed": "Não foi possível salvar a mudança. Tente de novo."
+    "saveFailed": "Não foi possível salvar a mudança. Tente de novo.",
+    "privacy": {
+      "offline": {
+        "title": "Modo offline",
+        "description": "O app não usa nenhuma IA da internet nem serviços conectados, e não procura versões novas. O ditado e as reuniões continuam funcionando."
+      },
+      "sent": {
+        "title": "O que é enviado",
+        "description": "De acordo com as suas configurações de agora.",
+        "destination": {
+          "never": "Nunca sai deste computador",
+          "nothing": "Nada seu é enviado",
+          "off": "Desligado: nada é enviado",
+          "blocked": "Bloqueado pelo modo offline",
+          "local": "Fica neste computador",
+          "sent": "Enviado para {{to}}",
+          "sentOrStandIn": "Enviado para {{to}}. Se o login expirar, para {{standIns}}",
+          "checking": "Verificando…",
+          "unknown": "Não foi possível verificar"
+        },
+        "items": {
+          "audio": {
+            "title": "Áudio dos ditados e das reuniões",
+            "description": "A transcrição é feita aqui, no seu computador."
+          },
+          "dictation": {
+            "title": "Texto do ditado, para melhorar com IA",
+            "description": "Só quando você usa o atalho de ditado com IA."
+          },
+          "summary": {
+            "title": "Transcrição e notas da reunião, para o resumo",
+            "description": "Também o título da reunião."
+          },
+          "assistant": {
+            "title": "Perguntas ao assistente",
+            "description": "Vão junto trechos dos seus ditados e reuniões recentes."
+          },
+          "connections": {
+            "title": "Itens para serviços conectados",
+            "description": "Só o que você mandar para eles."
+          },
+          "downloads": {
+            "title": "Modelos de voz e versões novas",
+            "description": "O app só baixa os arquivos. Nada seu vai junto."
+          }
+        }
+      },
+      "erase": {
+        "group": "Seus dados",
+        "title": "Apagar todos os dados",
+        "description": "Deixa o app como no primeiro dia de uso.",
+        "open": "Apagar tudo",
+        "what": "Serão apagados os ditados, as reuniões, as notas, os áudios, o dicionário, as configurações, as chaves e as conexões. Não dá para desfazer.",
+        "outside": "O que você já exportou ou enviou para outros serviços não é apagado.",
+        "includeModels": "Apagar também os modelos de voz do app. Será preciso baixar de novo para usar o app.",
+        "word": "APAGAR",
+        "typeWord": "Digite {{word}} para confirmar",
+        "confirm": "Apagar e reiniciar",
+        "erasing": "Apagando…",
+        "done": "Todos os dados foram apagados.",
+        "incomplete": "Quase tudo foi apagado, mas alguns arquivos estavam em uso. Use “Apagar todos os dados” mais uma vez.",
+        "keysLeft": "Seus dados foram apagados, mas o cofre de senhas do sistema não respondeu. Se você usava chaves de IA ou serviços conectados, cancele esses acessos no site de cada um.",
+        "errors": {
+          "busy": "Termine o ditado ou a reunião em andamento e tente de novo.",
+          "other": "Não foi possível apagar os dados. Nada foi apagado. Tente de novo."
+        }
+      }
+    }
   },
   "footer": {
     "checkingUpdates": "Verificando atualizações...",
@@ -1129,6 +1196,7 @@
     "loading": "Carregando...",
     "delete": "Excluir",
     "close": "Fechar",
+    "cancel": "Cancelar",
     "open": "Abrir",
     "copy": "Copiar",
     "clear": "Limpar",
@@ -1489,7 +1557,8 @@
       "assistant": "Assistente",
       "summary": "Resumo de reunião (LLM)",
       "diagnostics": "Diagnóstico e dados",
-      "appearance": "Aparência"
+      "appearance": "Aparência",
+      "connection": "Conexão"
     },
     "assistant": {
       "provider": {
@@ -1561,7 +1630,7 @@
       },
       "privacy": {
         "title": "Privacidade",
-        "description": "O que fica neste computador e por quanto tempo."
+        "description": "O que sai deste computador, o que fica guardado nele e como apagar."
       },
       "advanced": {
         "title": "Avançado",

@@ -36,6 +36,7 @@ import {
 import { handleNavigatePayload } from "./components/settings/hub/pendingSettingsTab";
 import { WhatsNewGate } from "./components/whats-new";
 import MeetingConsentGate from "./components/MeetingConsentGate";
+import { useErasureOutcome } from "./hooks/useErasureOutcome";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
@@ -104,6 +105,7 @@ function App() {
   useEffect(() => {
     checkOnboardingStatus();
   }, []);
+  useErasureOutcome(onboardingStep !== null);
 
   // Initialize RTL direction when language changes
   useEffect(() => {

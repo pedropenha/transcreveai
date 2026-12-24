@@ -19,6 +19,7 @@ const standaloneTests = [
   "../src/components/notes/noteAutosave.test.ts",
   "../src/components/settings/hub/settingsNav.test.ts",
   "../src/components/settings/meetings/meetingRules.test.ts",
+  "../src/components/settings/privacy/whatIsSent.test.ts",
   "../src/components/settings/models/modelsView.test.ts",
   "../src/components/settings/dictionary/dictionaryView.test.ts",
   "../src/components/settings/translationModels.test.ts",

@@ -100,6 +100,15 @@ pub fn requires_api_key(provider: &PostProcessProvider) -> bool {
         && !cli_agent::is_cli_agent(&provider.id)
 }
 
+/// Offline mode stops every provider (FR-011-08) but the ones that never reach
+/// the network: Apple Intelligence, which is part of the system, and a server
+/// on this computer, such as Ollama.
+pub fn is_blocked_offline(settings: &AppSettings, provider: &PostProcessProvider) -> bool {
+    settings.offline_mode
+        && provider.id != APPLE_INTELLIGENCE_PROVIDER_ID
+        && !super::endpoint::is_local(&provider.base_url)
+}
+
 /// A fully routed call: provider config, chosen model and the vault key.
 /// `Debug` is manual so a `Debug`/`{:?}` slip can never print the key.
 pub struct LlmRoute {
@@ -127,17 +136,13 @@ impl fmt::Debug for LlmRoute {
 /// the vault. Pure w.r.t. IO so it is table-testable; `complete_for_purpose`
 /// is the AppHandle-facing wrapper.
 ///
-/// Order of checks: offline gate first (FR-011-07 — no network at all), then
-/// provider, key (FR-009-21), model.
+/// Order of checks: provider, offline gate (FR-011-08), key (FR-009-21), model.
 pub fn resolve_route(
     settings: &AppSettings,
     api_key: Option<String>,
     purpose: LlmPurpose,
     input_chars: usize,
 ) -> Result<LlmRoute, LlmError> {
-    if settings.offline_mode {
-        return Err(LlmError::Offline);
-    }
     let provider = settings
         .active_post_process_provider()
         .cloned()
@@ -156,7 +161,7 @@ pub fn resolve_route_for_provider(
     purpose: LlmPurpose,
     input_chars: usize,
 ) -> Result<LlmRoute, LlmError> {
-    if settings.offline_mode {
+    if is_blocked_offline(settings, &provider) {
         return Err(LlmError::Offline);
     }
     if provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
@@ -317,9 +322,6 @@ pub fn fallback_routes(
     purpose: LlmPurpose,
     input_chars: usize,
 ) -> Vec<LlmRoute> {
-    if settings.offline_mode {
-        return Vec::new();
-    }
     settings
         .post_process_providers
         .iter()
@@ -329,6 +331,21 @@ pub fn fallback_routes(
             resolve_route_for_provider(settings, p.clone(), key_for(&p.id), purpose, input_chars)
                 .ok()
         })
+        .collect()
+}
+
+/// The providers of [`fallback_routes`] for a summary, when the active one can
+/// lose its sign-in: only a CLI agent does.
+pub fn fallback_provider_ids(
+    settings: &AppSettings,
+    key_for: impl Fn(&str) -> Option<String>,
+) -> Vec<String> {
+    if !cli_agent::is_cli_agent(&settings.post_process_provider_id) {
+        return Vec::new();
+    }
+    fallback_routes(settings, key_for, LlmPurpose::Summary, 0)
+        .into_iter()
+        .map(|route| route.provider.id)
         .collect()
 }
 
@@ -415,6 +432,19 @@ mod tests {
     }
 
     #[test]
+    fn only_a_program_with_a_sign_in_has_fallbacks_to_tell_about() {
+        let mut settings = settings_with(cli_agent::CLAUDE_PROVIDER_ID, "");
+        settings
+            .post_process_models
+            .insert("openai".to_string(), "gpt-4o-mini".to_string());
+        let key_for = |id: &str| (id == "openai").then(|| "sk-x".to_string());
+        assert_eq!(fallback_provider_ids(&settings, key_for), vec!["openai"]);
+
+        settings.post_process_provider_id = "anthropic".to_string();
+        assert!(fallback_provider_ids(&settings, key_for).is_empty());
+    }
+
+    #[test]
     fn fallback_routes_skip_the_active_provider_and_cli_agents() {
         let mut settings = settings_with("openai", "gpt-4o-mini");
         settings
@@ -432,7 +462,36 @@ mod tests {
     }
 
     #[test]
-    fn fallback_routes_are_empty_in_offline_mode() {
+    fn offline_mode_stops_every_provider_that_reaches_the_network() {
+        let mut settings = settings_with("openai", "gpt-4o-mini");
+        let cloud = settings
+            .active_post_process_provider()
+            .cloned()
+            .expect("provider");
+        let inside_the_system = PostProcessProvider {
+            id: APPLE_INTELLIGENCE_PROVIDER_ID.to_string(),
+            ..cloud.clone()
+        };
+        let on_this_computer = PostProcessProvider {
+            base_url: "http://localhost:11434/v1".to_string(),
+            ..cloud.clone()
+        };
+        let program = PostProcessProvider {
+            id: cli_agent::CLAUDE_PROVIDER_ID.to_string(),
+            base_url: "cli-agent://claude".to_string(),
+            ..cloud.clone()
+        };
+        assert!(!is_blocked_offline(&settings, &cloud));
+
+        settings.offline_mode = true;
+        assert!(is_blocked_offline(&settings, &cloud));
+        assert!(is_blocked_offline(&settings, &program));
+        assert!(!is_blocked_offline(&settings, &inside_the_system));
+        assert!(!is_blocked_offline(&settings, &on_this_computer));
+    }
+
+    #[test]
+    fn fallback_routes_leave_out_the_network_in_offline_mode() {
         let mut settings = settings_with(cli_agent::CLAUDE_PROVIDER_ID, "");
         settings
             .post_process_models
@@ -488,7 +547,7 @@ mod tests {
     fn resolve_route_gates_on_offline_provider_key_model() {
         let mut settings = settings_with("openai", "gpt-4o-mini");
 
-        // Offline mode blocks everything (FR-011-07).
+        // Offline mode blocks what reaches the network (FR-011-08).
         settings.offline_mode = true;
         assert!(matches!(
             resolve_route(&settings, Some("sk-x".into()), LlmPurpose::Summary, 10),

@@ -127,7 +127,7 @@ Evidências e limites: [relatório da etapa 6](../docs/design/stage6-validation.
 - [x] **T-043** [P] Modelos & Provedores — **só modelos locais na v1** (listar, baixar, importar, excluir, selecionar para ditado/reunião). Adicionar/testar provedores em nuvem volta na v1.1+ com a T-014. — Refs: FR-003-01..04, AC-003-01, AC-003-08
 - [ ] **T-044** [P] **UI implementada; aceitação manual com o usuário.** Configurações (Geral com captura de atalho e medidor de mic; Sistema; Privacidade; Avançado — inclui limite de gravação e tamanho da fila de sessões) + Dicionário (vocab + lista editável de muletas da limpeza `light`, T-035), reorganizando as telas herdadas conforme a F010. — Refs: FR-010-07..10, FR-010-12, FR-002-02..03, FR-004-12
 - [ ] **T-045** **Adaptar** onboarding herdado: manter a escolha de modelo local e a opção de reabrir. Sem campo de prática, por decisão do usuário em 2026-10-03. Na etapa de transcrição, o usuário **escolhe o modelo local**; `large-v3-turbo` é o default recomendado (a detecção de hardware informa o rótulo, não impõe). Sem opção de nuvem na v1. — Refs: FR-010-16..17, FR-003-05, AC-010-01..02
-- [ ] **T-046** **Transparência e exclusão unificada de dados.** Ditado local, bloqueio offline na bandeja e controles de retenção já existem. Restam a explicação "O que é enviado", "Apagar todos os dados" (inclui áudio de sessões falhas, T-022) e aceitação do bloqueio offline. Não inclui tornar assistente/resumos locais; o router atual bloqueia todos os LLMs em modo offline, inclusive localhost. — Refs: FR-011-06..13, AC-011-02, AC-011-04, AC-011-06
+- [x] **T-046** **Transparência e exclusão unificada de dados.** Página Privacidade com o modo offline, "O que é enviado" e "Apagar todos os dados" (inclui áudio de sessões falhas, T-022). O modo offline deixa de pausar a detecção de reuniões e de bloquear um provedor em `localhost`: nenhum dos dois usa a rede. — Refs: FR-011-06..13, AC-011-02, AC-011-04, AC-011-06
 
 ### Release
 
@@ -289,7 +289,7 @@ Itens que as specs pedem e que não tinham tarefa própria, ou cuja tarefa foi m
 
 - [x] **T-130** **Exigir HTTPS no provedor personalizado**, exceto para servidor local. Validar ao salvar e antes de enviar, para cobrir endereços já gravados. Passa por `ecc:security-reviewer`. — Refs: FR-011-06; AC-011-06
 - [x] **T-131** **Tela de configurações de reunião.** Ligar e desligar a detecção, listar e apagar regras por app, início e fim automáticos, duração máxima. Completa T-061, T-064 e T-069. — Refs: FR-008-15, FR-009-08
-- [ ] **T-132** **CI verde.** Catraca de dívida, assinatura no build de teste do macOS e os dois testes de tela desatualizados (`flowbar.spec.ts`, `toast.spec.ts`). — Refs: ADR-0001
+- [x] **T-132** **CI verde.** Catraca de dívida, assinatura no build de teste do macOS e os dois testes de tela desatualizados (`flowbar.spec.ts`, `toast.spec.ts`). — Refs: ADR-0001
 - [ ] **T-133** **Exclusão automática do áudio de reuniões**, com aviso antes de apagar gravações que já existem. — Refs: data-model.md
 - [ ] **T-134** **Recuperar o atalho sozinho** quando o hook morrer de vez, e avisar o usuário se não conseguir. — Refs: F002
 - [ ] **T-135** **Opções que existem sem tela ou sem efeito.** Ocultar em tela cheia (FR-001-11), duplo toque (T-021), repetir transcrição com outro modelo (AC-010-03), modelos de resumo (T-067), reabrir o onboarding (FR-010-17), método de inserção.

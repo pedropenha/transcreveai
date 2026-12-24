@@ -2317,6 +2317,38 @@ async mcpConfig(clientId: string) : Promise<Result<McpConfiguration, CommandErro
     else return { status: "error", error: e  as any };
 }
 },
+async changeOfflineModeSetting(enabled: boolean) : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_offline_mode_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Erase everything the app keeps (FR-011-13) and restart: the keys and the
+ * connections go now, the files when the app starts again.
+ */
+async dataEraseRequest(includeModels: boolean) : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("data_erase_request", { includeModels }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * How the erasure asked before this start ended; `null` when there was none
+ * or it was already shown.
+ */
+async dataEraseTakeOutcome() : Promise<Result<DataErasure | null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("data_erase_take_outcome") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Stub implementation for non-macOS platforms
  * Always returns false since laptop detection is macOS-specific
@@ -2716,7 +2748,7 @@ export type AssistantProviderHint =
  */
 "no_provider" | 
 /**
- * `settings.offline_mode` — no provider call is allowed.
+ * `settings.offline_mode` — only a provider on this computer is allowed.
  */
 "offline" | 
 /**
@@ -2946,6 +2978,18 @@ export type ConnectorScope = { notion_page_ids: string[]; azure_project_ids: str
 export type ConnectorStatus = "disconnected" | "authorizing" | "ready" | "reconnect_required" | "temporary_failure"
 export type CustomSounds = { start: boolean; stop: boolean }
 /**
+ * How the erasure asked before this start ended.
+ */
+export type DataErasure = "done" | 
+/**
+ * Files that were in use: asking again erases them.
+ */
+"incomplete" | 
+/**
+ * The files are gone, but the key vault of the system did not answer.
+ */
+"keys_left"
+/**
  * Effective local model id per usage slot after inheritance is applied
  * (FR-003-03): the `local_model:` ids in the `*_provider_id` settings decoded
  * back to model ids, with meeting falling back to the dictation pick.
@@ -3105,9 +3149,14 @@ export type LlmSummaryStatus = { enabled: boolean; provider_id: string | null; p
  */
 key_hint: string | null; missing_api_key: boolean; missing_model: boolean; 
 /**
- * Offline mode is on — summaries need the network (FR-011-07).
+ * Offline mode is on and the provider needs the network (FR-011-08).
  */
-offline: boolean }
+offline: boolean; 
+/**
+ * Providers that stand in when the sign-in of the active one expires.
+ * The user must be told about them too (FR-011-11).
+ */
+fallback_provider_ids: string[] }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 export type McpConfiguration = { command: string; args: string[]; transport: string }
 export type McpGrant = { client_id: string; label: string; connection_ids: string[]; expires_at: number; revoked: boolean }

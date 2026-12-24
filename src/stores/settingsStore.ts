@@ -98,6 +98,7 @@ async function updateMeetingSettings(
 const settingUpdaters: {
   [K in keyof Settings]?: (value: Settings[K]) => Promise<unknown>;
 } = {
+  offline_mode: (value) => commands.changeOfflineModeSetting(value as boolean),
   meeting_detection_enabled: (value) =>
     updateMeetingSettings({ meeting_detection_enabled: value }),
   detect_any_call_enabled: (value) =>
