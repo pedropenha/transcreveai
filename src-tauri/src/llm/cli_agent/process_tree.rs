@@ -88,6 +88,11 @@ impl ChildTreeGuard {
     pub(super) fn new(child: tokio::process::Child) -> Self {
         Self { child, armed: true }
     }
+
+    /// The child was reaped: there is nothing left to end.
+    pub(super) fn disarm(&mut self) {
+        self.armed = false;
+    }
 }
 
 impl std::ops::Deref for ChildTreeGuard {

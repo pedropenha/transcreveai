@@ -18,7 +18,7 @@ O app escuta o microfone, instala um hook global de teclado, injeta teclas, lê 
 
 ### Rede
 
-- **FR-011-06** Somente HTTPS, exceto `http://` para `localhost`, `127.0.0.1`, `::1` (Ollama, servidores locais).
+- **FR-011-06** Somente HTTPS, exceto `http://` para `localhost`, `127.0.0.1`, `::1` (Ollama, servidores locais). Um redirecionamento não sai deste computador nem entra nele: o que vai para um servidor local fica local.
 - **FR-011-07** O app só se conecta a: URLs de download do catálogo de modelos, o provedor LLM configurado pelo usuário (BYOK), os serviços que ele conectou (F013) e o servidor de atualização. Nenhuma outra conexão de saída (verificável).
 - **FR-011-08** **Modo offline** (Configurações e bandeja): bloqueia toda chamada de rede a provedores e a serviços conectados, e a busca por versões novas; a UI indica claramente. O que não sai do computador continua: ditado, detecção, gravação e transcrição de reuniões, e um provedor em `localhost` ou o Apple Intelligence. Só um download de modelo pedido pelo usuário ainda usa a rede.
 - **FR-011-09** Sem telemetria/analytics na v1. Relatório de erro só é gerado localmente e o usuário decide enviar (P2).
@@ -41,7 +41,7 @@ O app escuta o microfone, instala um hook global de teclado, injeta teclas, lê 
 ### Dados locais
 
 - **FR-011-12** Retenção configurável (ver [data-model](../../architecture/data-model.md#4-retenção)); limpeza automática.
-- **FR-011-13** "Apagar todos os dados": remove banco, áudios (inclusive o áudio preservado de sessões falhas em `audio/dictations`, F002/T-022), notas, reuniões, modelos (opcional) e segredos, com confirmação digitada. As chaves, as conexões e os dados da web view saem na hora; os arquivos, na próxima abertura, antes de qualquer coisa os ler — por isso o app reinicia sozinho. Uma falha não poupa o resto, e a próxima abertura diz se algo ficou (arquivo em uso, ou cofre do sistema que não respondeu). Não pode ser pedido durante um ditado ou uma reunião. Da pasta de modelos compartilhada com outros programas, só saem os modelos que o app oferece.
+- **FR-011-13** "Apagar todos os dados": remove banco, áudios (inclusive o áudio preservado de sessões falhas em `audio/dictations`, F002/T-022), notas, reuniões, modelos (opcional) e segredos, com confirmação digitada. As chaves, as conexões e os dados da web view saem na hora; os arquivos, na próxima abertura, antes de qualquer coisa os ler — por isso o app reinicia sozinho. Uma falha não poupa o resto, e a próxima abertura diz se algo ficou (arquivo em uso, ou cofre do sistema que não respondeu). Não pode ser pedido durante um ditado ou uma reunião. Da pasta de modelos compartilhada com outros programas, só saem os arquivos dos modelos que o app oferece.
 - **FR-011-14** P2: criptografia do banco (SQLCipher) com chave no cofre do SO.
 - **FR-011-15** Arquivos criados com permissões apenas do usuário (pasta em `%APPDATA%`, herdando ACL do perfil).
 

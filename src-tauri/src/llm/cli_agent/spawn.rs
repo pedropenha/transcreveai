@@ -651,10 +651,10 @@ pub(crate) async fn run_headless(
                 task.abort();
             }
             kill_process_tree(&mut child).await;
-            child.armed = false; // explicitly reaped — Drop stays quiet
-                                 // Drain tasks may still be blocked on pipes a surviving
-                                 // grandchild inherited — the result is a timeout either way, so
-                                 // the captured prefix is abandoned rather than awaited.
+            child.disarm(); // explicitly reaped — Drop stays quiet
+                            // Drain tasks may still be blocked on pipes a surviving
+                            // grandchild inherited — the result is a timeout either way, so
+                            // the captured prefix is abandoned rather than awaited.
             stdout_task.abort();
             stderr_task.abort();
             return Err(LlmError::Timeout);

@@ -1160,7 +1160,7 @@
         "open": "Erase everything",
         "what": "Dictations, meetings, notes, audio, the dictionary, settings, keys and connections will be erased. This can't be undone.",
         "outside": "What you already exported or sent to other services is not erased.",
-        "includeModels": "Also erase the app's voice models. They will have to be downloaded again to use the app.",
+        "includeModels": "Also erase the app's voice models. They will have to be downloaded again, and another program that uses the same files loses them too.",
         "word": "ERASE",
         "typeWord": "Type {{word}} to confirm",
         "confirm": "Erase and restart",

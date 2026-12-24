@@ -39,13 +39,16 @@ pub(crate) fn is_local(raw: &str) -> bool {
 }
 
 /// A redirect may not leave TLS, nor send a remote provider's request (key and
-/// text included) to a server on this computer.
+/// text included) to a server on this computer. The other way around is refused
+/// too: what the user keeps on this computer, offline mode included, stays here.
 fn redirect_allowed(from: &Url, to: &Url) -> bool {
-    match to.scheme() {
-        "https" => true,
-        "http" => is_loopback(to) && is_loopback(from),
-        _ => false,
-    }
+    let is_local = is_loopback(to);
+    is_local == is_loopback(from)
+        && match to.scheme() {
+            "https" => true,
+            "http" => is_local,
+            _ => false,
+        }
 }
 
 pub(crate) fn redirect_policy() -> reqwest::redirect::Policy {
@@ -143,7 +146,7 @@ mod tests {
     }
 
     #[test]
-    fn redirects_cannot_leave_tls_or_reach_this_computer_from_outside() {
+    fn redirects_cannot_leave_tls_nor_cross_the_border_of_this_computer() {
         let remote = url("https://api.exemplo.com/v1");
         let local = url("http://localhost:11434/v1");
         assert!(redirect_allowed(&remote, &url("https://outro.com/v1")));
@@ -153,6 +156,8 @@ mod tests {
             &url("http://api.exemplo.com/v1")
         ));
         assert!(!redirect_allowed(&remote, &local));
+        assert!(!redirect_allowed(&remote, &url("https://localhost/v1")));
+        assert!(!redirect_allowed(&local, &remote));
         assert!(!redirect_allowed(&remote, &url("ftp://api.exemplo.com")));
     }
 }

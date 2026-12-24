@@ -1160,7 +1160,7 @@
         "open": "Apagar tudo",
         "what": "Serão apagados os ditados, as reuniões, as notas, os áudios, o dicionário, as configurações, as chaves e as conexões. Não dá para desfazer.",
         "outside": "O que você já exportou ou enviou para outros serviços não é apagado.",
-        "includeModels": "Apagar também os modelos de voz do app. Será preciso baixar de novo para usar o app.",
+        "includeModels": "Apagar também os modelos de voz do app. Será preciso baixar de novo, e outro programa que use os mesmos arquivos também fica sem eles.",
         "word": "APAGAR",
         "typeWord": "Digite {{word}} para confirmar",
         "confirm": "Apagar e reiniciar",

@@ -110,45 +110,34 @@ fn is_recording(app: &AppHandle) -> bool {
     is_dictating || crate::meeting::session::meeting_recording_active()
 }
 
-/// Delete the app's own models from the cache shared with other programs,
-/// which is outside the folder erased at the next start.
+/// Delete the app's own models from the cache shared with other programs. The
+/// ones in the data folder go with it at the next start.
 fn delete_models(app: &AppHandle) -> bool {
     if let Err(e) = app.state::<Arc<TranscriptionManager>>().unload_model() {
         log::warn!("The voice model in use could not be unloaded: {e}");
     }
-    let manager = app.state::<Arc<ModelManager>>();
-    // Looked up again at each step: deleting one may take another with it.
-    let is_downloaded = |id: &str| {
-        manager
-            .get_model_info(id)
-            .is_some_and(|model| model.is_downloaded)
-    };
-    let mut are_gone = true;
-    for model in manager
+    app.state::<Arc<ModelManager>>()
         .get_available_models()
         .iter()
-        .filter(|model| !belongs_to_another_program(model))
-    {
-        if !is_downloaded(&model.id) {
-            continue;
-        }
-        if let Err(e) = manager.delete_model(&model.id) {
-            log::warn!("A voice model could not be deleted: {e}");
-            are_gone = false;
-        }
-    }
-    are_gone
+        .fold(true, |are_gone, model| {
+            let is_gone = shared_copy(model).is_none_or(|(repo_id, revision)| {
+                ModelManager::delete_shared_copy(repo_id, revision, &model.filename)
+            });
+            if !is_gone {
+                log::warn!("The voice model {} could not be deleted", model.id);
+            }
+            is_gone && are_gone
+        })
 }
 
-/// The app also lists the voice models it finds in the shared cache. Those it
-/// does not offer itself were put there by another program.
-fn belongs_to_another_program(model: &ModelInfo) -> bool {
-    match &model.source {
-        ModelSource::HuggingFace { repo_id, .. } => {
-            crate::catalog::file_in_catalog(&model.filename, Some(repo_id)).is_none()
-        }
-        ModelSource::Url { .. } | ModelSource::Local => false,
-    }
+/// Repo and revision of a model in the shared cache, when it is one the app
+/// offers. The app also lists what other programs put there.
+fn shared_copy(model: &ModelInfo) -> Option<(&str, &str)> {
+    let ModelSource::HuggingFace { repo_id, revision } = &model.source else {
+        return None;
+    };
+    crate::catalog::file_in_catalog(&model.filename, Some(repo_id))
+        .map(|_| (repo_id.as_str(), revision.as_str()))
 }
 
 async fn forget_secrets(app: &AppHandle) -> bool {
@@ -203,8 +192,8 @@ mod tests {
             source: ModelSource::Local,
             ..own.clone()
         };
-        assert!(!belongs_to_another_program(&own));
-        assert!(belongs_to_another_program(&from_another_program));
-        assert!(!belongs_to_another_program(&imported));
+        assert!(shared_copy(&own).is_some());
+        assert_eq!(shared_copy(&from_another_program), None);
+        assert_eq!(shared_copy(&imported), None);
     }
 }
