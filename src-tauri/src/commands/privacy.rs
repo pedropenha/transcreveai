@@ -143,12 +143,14 @@ fn shared_copy(model: &ModelInfo) -> Option<(&str, &str)> {
 async fn forget_secrets(app: &AppHandle) -> bool {
     let providers = get_settings(app).post_process_providers;
     // CLI agents sign in through their own program: nothing of theirs is here.
-    let are_provider_keys_gone = providers
+    let mut are_provider_keys_gone = true;
+    for provider in providers
         .iter()
         .filter(|provider| !cli_agent::is_cli_agent(&provider.id))
-        .fold(true, |are_gone, provider| {
-            is_forgotten(secrets::clear_provider_secret(app, &provider.id)) && are_gone
-        });
+    {
+        // Every key is tried: `all` would stop at the first one that fails.
+        are_provider_keys_gone &= is_forgotten(secrets::clear_provider_secret(app, &provider.id));
+    }
     let are_connections_gone = is_forgotten(connectors::delete_all(app).await);
     let are_pairings_gone = is_forgotten(connector_mcp::revoke_all(app).await);
     are_provider_keys_gone && are_connections_gone && are_pairings_gone
