@@ -172,6 +172,8 @@ pub struct SessionEntry {
     pub post_processed_text: Option<String>,
     pub post_process_prompt: Option<String>,
     pub post_process_requested: bool,
+    /// `dictation` | `note`.
+    pub mode: String,
     /// `inserted` | `copied` | `failed` | `cancelled` | `saved_note`.
     pub status: String,
     pub error_code: Option<String>,
@@ -245,6 +247,7 @@ impl HistoryManager {
         new.post_processed_text = session.post_processed_text;
         new.instruction = session.post_process_prompt;
         new.post_process_requested = session.post_process_requested;
+        new.mode = session.mode;
         new.status = session.status;
         new.error_code = session.error_code;
         new.duration_ms = session.duration_ms;
@@ -281,6 +284,7 @@ impl HistoryManager {
         transcription_text: String,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
+        status: &str,
     ) -> Result<HistoryEntry> {
         let conn = self.get_connection()?;
         let repo = SqliteDictationRepository::new(&conn);
@@ -292,7 +296,7 @@ impl HistoryManager {
             post_process_prompt.as_deref(),
             // A successful retry resolves a previous `failed` status
             // (AC-002-09) — the row rejoins the delivered history.
-            "inserted",
+            status,
         )
         .map_err(|e| anyhow!("Failed to update history entry {}: {}", id, e))?;
 

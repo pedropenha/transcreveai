@@ -72,6 +72,8 @@ mod macos {
             if status == SMAppServiceStatus::Enabled {
                 return;
             }
+            // SAFETY: `service` is a retained SMAppService and the binding owns the
+            // NSError out-param; the call has no other preconditions.
             match unsafe { service.registerAndReturnError() } {
                 Ok(()) => log::info!("Registered login item via SMAppService"),
                 // Fails in dev (no signed app bundle) and when the user has
@@ -84,6 +86,8 @@ mod macos {
             {
                 return;
             }
+            // SAFETY: `service` is a retained SMAppService and the binding owns the
+            // NSError out-param; the call has no other preconditions.
             match unsafe { service.unregisterAndReturnError() } {
                 Ok(()) => log::info!("Unregistered login item via SMAppService"),
                 Err(e) => log::warn!("Failed to unregister login item: {}", e),

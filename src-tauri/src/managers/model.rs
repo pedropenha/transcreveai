@@ -1599,6 +1599,13 @@ impl ModelManager {
         fs::remove_file(&pointer).is_ok()
     }
 
+    /// Remove one model from the shared HF cache and leave the rest of its repo,
+    /// which other programs may use. True when no copy of it is left there.
+    pub(crate) fn delete_shared_copy(repo_id: &str, revision: &str, filename: &str) -> bool {
+        Self::delete_hf_cache_file(repo_id, revision, filename);
+        hf_cached_path(repo_id, revision, filename).is_none()
+    }
+
     fn auto_select_model_if_needed(&self) -> Result<()> {
         let mut settings = get_settings(&self.app_handle);
 

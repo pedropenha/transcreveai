@@ -306,22 +306,6 @@ export const ModelsSettings: React.FC = () => {
 
   return (
     <div className="st-page">
-      <div
-        className="st-seg"
-        role="group"
-        aria-label={t("settings.models.where.label")}
-      >
-        <button type="button" aria-pressed="true">
-          {t("settings.models.where.local")}
-        </button>
-        <button type="button" aria-pressed="false" disabled>
-          {t("settings.models.where.api")}
-          <span className="st-chip st-chip-sm" data-tone="outline">
-            {t("settingsHub.soon")}
-          </span>
-        </button>
-      </div>
-
       <section className="st-section" aria-labelledby="models-inuse">
         <h2 id="models-inuse" className="caps">
           {t("settings.models.inUse")}
@@ -357,7 +341,7 @@ export const ModelsSettings: React.FC = () => {
       </section>
 
       {/* v1 providers = the local engine families behind the catalog
-          (FR-003-01); cloud providers return in v1.1 (T-014). */}
+          (FR-003-01). Transcription never leaves the computer (ADR-0007). */}
       <ProvidersSection providers={providers} />
 
       {/* Per-usage model picks: dictation / meeting / fallback (FR-003-03). */}

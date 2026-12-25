@@ -131,7 +131,7 @@ pub enum AssistantProviderHint {
     /// No provider id could be resolved at all (no BYOK entry, no detected
     /// CLI agent).
     NoProvider,
-    /// `settings.offline_mode` — no provider call is allowed.
+    /// `settings.offline_mode` — only a provider on this computer is allowed.
     Offline,
     /// BYOK provider without a vaulted key.
     MissingApiKey,

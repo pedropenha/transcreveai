@@ -159,7 +159,7 @@ pub fn assistant_toggle_dictation(app: AppHandle) -> CommandResult<()> {
             )
         })?;
     let state = assistant::state_event(&app);
-    let active = coordinator.assistant_active_session();
+    let active = coordinator.active_session();
     if !assistant::can_toggle_dictation(
         state.dictating,
         state.provider_ready,

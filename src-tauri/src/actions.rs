@@ -222,6 +222,13 @@ async fn post_process_transcription(
         return None;
     }
 
+    // A retry or a request from the command line may ask for it after the user
+    // turned it off, and the Privacy page says nothing is sent then.
+    if !settings.post_process_enabled {
+        debug!("Post-processing skipped because it is turned off");
+        return None;
+    }
+
     let provider = match settings.active_post_process_provider().cloned() {
         Some(provider) => provider,
         None => {
@@ -229,6 +236,11 @@ async fn post_process_transcription(
             return None;
         }
     };
+
+    if crate::llm::router::is_blocked_offline(settings, &provider) {
+        debug!("Post-processing skipped because offline mode is on");
+        return None;
+    }
 
     let model = settings
         .post_process_models
@@ -523,17 +535,27 @@ pub(crate) async fn process_transcription_output(
     app: &AppHandle,
     transcription: &str,
     post_process: bool,
+    accepts_submit: bool,
 ) -> ProcessedTranscription {
-    process_transcription_output_in_language(app, transcription, post_process, None).await
+    process_transcription_output_in_language(app, transcription, post_process, None, accepts_submit)
+        .await
 }
 
+/// `accepts_submit`: whether a trailing "enviar" is the send command. A note
+/// has nowhere to send, so there the word is part of the text.
 async fn process_transcription_output_in_language(
     app: &AppHandle,
     transcription: &str,
     post_process: bool,
     output_language: Option<&str>,
+    accepts_submit: bool,
 ) -> ProcessedTranscription {
     let settings = get_settings(app);
+    let voice_submit_phrases = if accepts_submit {
+        settings.voice_submit_phrases.clone()
+    } else {
+        HashMap::new()
+    };
     let mut final_text = transcription.to_string();
     let mut post_processed_text: Option<String> = None;
     let mut post_process_prompt: Option<String> = None;
@@ -565,7 +587,7 @@ async fn process_transcription_output_in_language(
             custom_words: settings.custom_words.clone(),
             word_correction_threshold: settings.word_correction_threshold,
             voice_command_phrases: settings.voice_command_phrases.clone(),
-            voice_submit_phrases: settings.voice_submit_phrases.clone(),
+            voice_submit_phrases,
             spoken_punctuation_enabled: settings.spoken_punctuation_enabled,
         })
     })) {
@@ -948,6 +970,12 @@ impl ShortcutAction for TranscribeAction {
             None
         };
         let is_translation = binding_id == "transcribe_translate";
+        let is_note = binding_id == crate::voice_notes::VOICE_NOTE_BINDING;
+        let history_mode = if is_note {
+            crate::voice_notes::HISTORY_MODE
+        } else {
+            "dictation"
+        };
         let translation_settings = translation_session
             .as_ref()
             .map(|(settings, _)| settings.clone());
@@ -1138,6 +1166,7 @@ impl ShortcutAction for TranscribeAction {
                                     &transcription,
                                     post_process,
                                     is_translation.then_some("en"),
+                                    !is_note,
                                 ),
                                 || rm.was_cancelled_since(cancel_generation),
                             )
@@ -1159,18 +1188,20 @@ impl ShortcutAction for TranscribeAction {
                             }
 
                             // Save the provisional history row when the WAV
-                            // was kept. `inserted` is the optimistic default —
+                            // was kept; a note's text is kept either way, as
+                            // nothing was typed anywhere else. `inserted` is the optimistic default —
                             // the row is patched with the real insertion
                             // outcome after the attempt below (FR-005-11), or
                             // overwritten on the cancelled/empty paths.
-                            let history_entry_id = if wav_saved {
+                            let history_entry_id = if wav_saved || is_note {
                                 match hm.save_session_entry(SessionEntry {
-                                    file_name: Some(file_name.clone()),
+                                    file_name: wav_saved.then(|| file_name.clone()),
                                     origin: origin.clone(),
                                     raw_text: transcription.clone(),
                                     post_processed_text: processed.post_processed_text.clone(),
                                     post_process_prompt: processed.post_process_prompt.clone(),
                                     post_process_requested: post_process,
+                                    mode: history_mode.to_string(),
                                     status: "inserted".to_string(),
                                     error_code: None,
                                     duration_ms: session_duration_ms,
@@ -1194,7 +1225,9 @@ impl ShortcutAction for TranscribeAction {
                                 None
                             };
 
-                            if processed.final_text.is_empty() {
+                            if processed.final_text.is_empty()
+                                || (is_note && processed.final_text.trim().is_empty())
+                            {
                                 // Nothing was produced to deliver — the row
                                 // keeps its WAV but cannot claim `inserted`.
                                 if let Some(id) = history_entry_id {
@@ -1206,9 +1239,56 @@ impl ShortcutAction for TranscribeAction {
                                         error!("Failed to update history entry: {}", err);
                                     }
                                 }
-                                utils::hide_recording_overlay(&ah);
+                                if is_note {
+                                    // F007: no text field stays empty in
+                                    // front of the user to tell them nothing
+                                    // was understood.
+                                    utils::show_nothing_heard_overlay(&ah);
+                                } else {
+                                    utils::hide_recording_overlay(&ah);
+                                }
                                 set_tray_state(&ah, TrayIconState::Idle);
                                 finish.report(PipelineOutcome::Empty);
+                            } else if is_note {
+                                // FR-007-02: the text becomes a note; nothing
+                                // is typed and the clipboard stays as it was.
+                                let final_text = processed.final_text;
+                                let failure = crate::voice_notes::deliver(&ah, &final_text)
+                                    .inspect_err(|err| error!("Failed to save voice note: {err}"))
+                                    .err()
+                                    .map(|_| crate::voice_notes::SAVE_FAILED);
+                                let status = if failure.is_some() {
+                                    "failed"
+                                } else {
+                                    crate::voice_notes::SAVED_STATUS
+                                };
+                                if let Some(id) = history_entry_id {
+                                    if let Err(err) = hm.update_session_status(id, status, failure)
+                                    {
+                                        error!("Failed to update history entry: {}", err);
+                                    }
+                                }
+                                let _ = ah.emit(
+                                    SESSION_RESULT_EVENT,
+                                    SessionResultEvent {
+                                        session_id: session
+                                            .as_ref()
+                                            .map(|s| s.id.clone())
+                                            .unwrap_or_default(),
+                                        final_text,
+                                        inserted: false,
+                                        insertion_status: Some(status.to_string()),
+                                        insertion_method: None,
+                                        insertion_fallback: None,
+                                        insert_ms: None,
+                                    },
+                                );
+                                utils::hide_recording_overlay(&ah);
+                                set_tray_state(&ah, TrayIconState::Idle);
+                                finish.report(match failure {
+                                    Some(code) => PipelineOutcome::Failed(code.to_string()),
+                                    None => PipelineOutcome::Done,
+                                });
                             } else if matches!(
                                 dictation_route,
                                 crate::assistant::DictationRoute::Drop
@@ -1464,6 +1544,7 @@ impl ShortcutAction for TranscribeAction {
                                     post_processed_text: None,
                                     post_process_prompt: None,
                                     post_process_requested: post_process,
+                                    mode: history_mode.to_string(),
                                     status: "failed".to_string(),
                                     error_code: Some(short_error(&err)),
                                     duration_ms: session_duration_ms,
@@ -1671,6 +1752,13 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     );
     map.insert(
         "transcribe_translate".to_string(),
+        Arc::new(TranscribeAction {
+            post_process: false,
+            translation_session: Mutex::new(None),
+        }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        crate::voice_notes::VOICE_NOTE_BINDING.to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
             translation_session: Mutex::new(None),

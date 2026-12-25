@@ -2,6 +2,8 @@
 
 **Status**: Draft / proposta para implementação · **Data**: 2026-10-05 · **Release**: v1.1+ (proposta) · **Depende de**: T-016, T-050, F011, F012
 
+> **2026-12-24**: a parte do **Notion foi encerrada** e a consulta pelo assistente (T-104) também ([ADR-0007](../../../docs/adr/0007-sem-nuvem-e-sem-notion.md)). O que já foi publicado, incluindo o Azure DevOps, continua valendo.
+
 ## Objetivo e contexto
 
 Consultar informações e transformar ditados, notas e reuniões em páginas do Notion e work items do Azure DevOps. A mesma conexão deve funcionar com Codex CLI autenticado ou LLM por chave própria (BYOK). Configurar um conector não deve exigir escolher uma IA; exportação manual não exige IA.

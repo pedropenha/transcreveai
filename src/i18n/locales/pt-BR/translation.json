@@ -270,6 +270,10 @@
             "name": "Atalho de ditado traduzido",
             "description": "Traduzir somente esta gravação para inglês usando um modelo local compatível."
           },
+          "voice_note": {
+            "name": "Nota por voz",
+            "description": "Fale uma ideia e ela vira uma nota no app, sem escrever nada na janela em uso."
+          },
           "meeting_toggle": {
             "name": "Atalho de Reunião",
             "description": "Inicia ou para a captura de reunião (Notetaker) de qualquer lugar."
@@ -343,11 +347,6 @@
         "title": "Importar Modelo",
         "filterName": "Arquivo de modelo",
         "success": "{{modelName}} importado com sucesso.\nSHA-256: {{sha256}}"
-      },
-      "where": {
-        "label": "Onde transcrever",
-        "local": "Neste computador",
-        "api": "API com chave própria"
       },
       "inUse": "Em uso",
       "catalog": "Modelos",
@@ -501,6 +500,15 @@
           "copyToClipboard": "Copiar para Área de Transferência"
         }
       },
+      "insertionSpacing": {
+        "title": "Espaço entre Ditados",
+        "description": "Automático: coloca um espaço quando você dita de novo logo depois do texto anterior, na mesma janela. Sempre no fim: termina todo texto com um espaço.",
+        "options": {
+          "smart": "Automático",
+          "alwaysTrailing": "Sempre no fim",
+          "none": "Nunca"
+        }
+      },
       "autoSubmit": {
         "title": "Envio automático",
         "description": "Envia automaticamente a combinação de teclas selecionada após a inserção do texto. Cmd+Enter aplica-se no macOS, enquanto Windows/Linux usam Super+Enter.",
@@ -647,7 +655,8 @@
         "baseUrl": {
           "title": "URL Base",
           "description": "URL base da API para o provedor selecionado. Apenas o provedor personalizado pode ser editado.",
-          "placeholder": "https://api.openai.com/v1"
+          "placeholder": "https://api.openai.com/v1",
+          "insecure": "Use um endereço https://. Endereços http:// só são aceitos para um servidor neste computador."
         },
         "apiKey": {
           "title": "Chave da API",
@@ -874,10 +883,6 @@
         "label": "Silenciar Durante Gravação",
         "description": "Silenciar áudio do sistema durante a gravação"
       },
-      "appendTrailingSpace": {
-        "label": "Adicionar Espaço Final",
-        "description": "Adicionar um espaço após a transcrição colada"
-      },
       "keyboardImplementation": {
         "title": "Implementação do Teclado",
         "description": "Escolha o sistema responsável pelos atalhos de teclado.",
@@ -1016,6 +1021,158 @@
       },
       "saveFailed": "Não foi possível salvar o modelo de tradução. Tente novamente.",
       "downloadFailed": "Não foi possível baixar ou cancelar o modelo. Tente novamente em Modelos."
+    },
+    "meetingSettings": {
+      "groups": {
+        "detection": "Detecção",
+        "recording": "Gravação"
+      },
+      "meeting_detection_enabled": {
+        "title": "Detectar reuniões",
+        "description": "Avisa quando uma reunião começa no Zoom, Teams, Google Meet, Webex ou nos apps que você adicionar. Nenhum áudio é ouvido para isso."
+      },
+      "detect_any_call_enabled": {
+        "title": "Detectar qualquer chamada",
+        "description": "Avisa também quando outro app usa o microfone por mais de 10 segundos."
+      },
+      "meeting_auto_start": {
+        "title": "Gravar sem perguntar",
+        "description": "Começa a gravar assim que uma reunião é detectada. Avise os participantes."
+      },
+      "meeting_auto_stop": {
+        "title": "Parar quando a reunião acabar",
+        "description": "Mostra um aviso e encerra a gravação 15 segundos depois do fim da reunião."
+      },
+      "meeting_toast_position": {
+        "title": "Lugar do aviso",
+        "description": "Onde o aviso de reunião aparece na tela.",
+        "options": {
+          "above_flowbar": "Acima da Flow Bar",
+          "bottom_right": "Canto inferior direito"
+        }
+      },
+      "meeting_toast_sound": {
+        "title": "Som no aviso",
+        "description": "Toca um som quando o aviso de reunião aparece."
+      },
+      "meeting_max_minutes": {
+        "title": "Duração máxima",
+        "description": "A gravação para sozinha neste limite. O app avisa 5 minutos antes e deixa estender.",
+        "minutes": "{{value}} minutos",
+        "hours_one": "{{count}} hora",
+        "hours_other": "{{count}} horas"
+      },
+      "meeting_silence_checkin_enabled": {
+        "title": "Perguntar depois de muito silêncio",
+        "description": "Depois de 10 minutos sem ninguém falar, pergunta se a reunião continua. Sem resposta em 2 minutos, encerra."
+      },
+      "meeting_live_transcript_enabled": {
+        "title": "Transcrever durante a reunião",
+        "description": "Mostra o texto enquanto as pessoas falam. Desligado, a transcrição é feita no fim."
+      },
+      "meeting_consent_reminder": {
+        "title": "Lembrar de avisar os participantes",
+        "description": "Mostra, a cada gravação, um lembrete com um texto pronto para colar na conversa da reunião."
+      },
+      "rules": {
+        "title": "Regras por app",
+        "description": "O que fazer quando cada app começa uma reunião.",
+        "actions": {
+          "ask": "Perguntar",
+          "auto_start": "Gravar sem perguntar",
+          "ignore": "Nunca perguntar"
+        },
+        "mixed": "Varia por programa",
+        "titleHas": "título com “{{text}}”",
+        "remove": "Remover a regra de {{app}}",
+        "loadError": "Não foi possível carregar as regras.",
+        "saveError": "Não foi possível mudar a regra. Tente de novo.",
+        "browserNeedsTitle": "Para um navegador, preencha também o título da janela da reunião.",
+        "askAlsoRecords": "“Gravar sem perguntar” está ligado: os apps em “Perguntar” também gravam sozinhos. Para não gravar um deles, escolha “Nunca perguntar”.",
+        "actionOf": "O que fazer com {{app}}",
+        "alreadyThere": "Já existe uma regra para {{app}}. Mude a escolha dela na lista acima.",
+        "form": {
+          "heading": "Adicionar app",
+          "program": "Programa",
+          "name": "Nome no aviso",
+          "namePlaceholder": "O mesmo do programa",
+          "windowTitle": "Título da janela contém",
+          "windowTitlePlaceholder": "Só para sites no navegador",
+          "action": "O que fazer",
+          "add": "Adicionar",
+          "programHintWindows": "Se não souber o nome, veja no Gerenciador de Tarefas, na aba Detalhes, com o app aberto.",
+          "programHint": "Escreva como o app aparece na pasta de aplicativos.",
+          "programFound": "O app vai procurar por {{file}}."
+        }
+      }
+    },
+    "saveFailed": "Não foi possível salvar a mudança. Tente de novo.",
+    "privacy": {
+      "offline": {
+        "title": "Modo offline",
+        "description": "O app não usa nenhuma IA da internet nem serviços conectados, e não procura versões novas. O ditado e as reuniões continuam funcionando."
+      },
+      "sent": {
+        "title": "O que é enviado",
+        "description": "De acordo com as suas configurações de agora.",
+        "destination": {
+          "never": "Nunca sai deste computador",
+          "nothing": "Nada seu é enviado",
+          "off": "Desligado: nada é enviado",
+          "blocked": "Bloqueado pelo modo offline",
+          "local": "Fica neste computador",
+          "sent": "Enviado para {{to}}",
+          "sentOrStandIn": "Enviado para {{to}}. Se o login expirar, para {{standIns}}",
+          "checking": "Verificando…",
+          "unknown": "Não foi possível verificar"
+        },
+        "items": {
+          "audio": {
+            "title": "Áudio dos ditados e das reuniões",
+            "description": "A transcrição é feita aqui, no seu computador."
+          },
+          "dictation": {
+            "title": "Texto do ditado, para melhorar com IA",
+            "description": "Só quando você usa o atalho de ditado com IA."
+          },
+          "summary": {
+            "title": "Transcrição e notas da reunião, para o resumo",
+            "description": "Também o título da reunião."
+          },
+          "assistant": {
+            "title": "Perguntas ao assistente",
+            "description": "Vão junto trechos dos seus ditados e reuniões recentes."
+          },
+          "connections": {
+            "title": "Itens para serviços conectados",
+            "description": "Só o que você mandar para eles."
+          },
+          "downloads": {
+            "title": "Modelos de voz e versões novas",
+            "description": "O app só baixa os arquivos. Nada seu vai junto."
+          }
+        }
+      },
+      "erase": {
+        "group": "Seus dados",
+        "title": "Apagar todos os dados",
+        "description": "Deixa o app como no primeiro dia de uso.",
+        "open": "Apagar tudo",
+        "what": "Serão apagados os ditados, as reuniões, as notas, os áudios, o dicionário, as configurações, as chaves e as conexões. Não dá para desfazer.",
+        "outside": "O que você já exportou ou enviou para outros serviços não é apagado.",
+        "includeModels": "Apagar também os modelos de voz do app. Será preciso baixar de novo, e outro programa que use os mesmos arquivos também fica sem eles.",
+        "word": "APAGAR",
+        "typeWord": "Digite {{word}} para confirmar",
+        "confirm": "Apagar e reiniciar",
+        "erasing": "Apagando…",
+        "done": "Todos os dados foram apagados.",
+        "incomplete": "Quase tudo foi apagado, mas alguns arquivos estavam em uso. Use “Apagar todos os dados” mais uma vez.",
+        "keysLeft": "Seus dados foram apagados, mas o cofre de senhas do sistema não respondeu. Se você usava chaves de IA ou serviços conectados, cancele esses acessos no site de cada um.",
+        "errors": {
+          "busy": "Termine o ditado ou a reunião em andamento e tente de novo.",
+          "other": "Não foi possível apagar os dados. Nada foi apagado. Tente de novo."
+        }
+      }
     }
   },
   "footer": {
@@ -1039,6 +1196,7 @@
     "loading": "Carregando...",
     "delete": "Excluir",
     "close": "Fechar",
+    "cancel": "Cancelar",
     "open": "Abrir",
     "copy": "Copiar",
     "clear": "Limpar",
@@ -1110,7 +1268,9 @@
     "openMeetingTranscript": "Abrir transcrição da reunião",
     "translationListening": "Ouvindo para tradução em inglês",
     "translating": "Traduzindo para inglês",
-    "translationMode": "Tradução para inglês"
+    "translationMode": "Tradução para inglês",
+    "noteListening": "Ouvindo a nota",
+    "noteMode": "Nota por voz"
   },
   "assistant": {
     "title": "Assistente",
@@ -1199,7 +1359,54 @@
     "reconnectClaude": "Reconectar",
     "retryProcessing": "Tentar novamente",
     "openSettings": "Abrir configurações",
-    "copyNotice": "Copiar aviso"
+    "copyNotice": "Copiar aviso",
+    "openNotes": "Abrir notas",
+    "noteSaved": "Nota salva",
+    "noteSaveFailed": "A nota não foi salva",
+    "noteSaveFailedHint": "O que você falou está guardado. Tente de novo ou abra as Notas depois: ela é salva sozinha.",
+    "retryNoteSave": "Tentar de novo"
+  },
+  "notes": {
+    "new": "Nova nota",
+    "record": "Nota por voz",
+    "stop": "Parar e salvar",
+    "saving": "Salvando a nota…",
+    "busy": "Já há um ditado em andamento. Termine antes de gravar a nota.",
+    "recordError": "Não foi possível começar a gravar",
+    "search": "Buscar nas notas",
+    "empty": "Nenhuma nota ainda",
+    "noResults": "Nenhuma nota encontrada",
+    "loadError": "Não foi possível carregar as notas",
+    "openError": "Não foi possível abrir a nota",
+    "retry": "Tentar novamente",
+    "group": {
+      "pinned": "Fixadas",
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "last7": "7 dias anteriores",
+      "last30": "30 dias anteriores"
+    },
+    "untitled": "Nota sem texto",
+    "openNote": "Nota aberta",
+    "back": "Voltar para a lista",
+    "pin": "Fixar nota",
+    "unpin": "Desafixar nota",
+    "copy": "Copiar texto",
+    "copied": "Texto copiado",
+    "copyError": "Não foi possível copiar o texto",
+    "delete": "Excluir nota",
+    "deleted": "Nota excluída",
+    "undo": "Desfazer",
+    "deleteError": "Não foi possível excluir a nota",
+    "restoreError": "Não foi possível recuperar a nota",
+    "saveError": "A nota ainda não foi salva. O app continua tentando; se precisar, copie o texto.",
+    "editedAt": "Editada em {{date}}",
+    "text": "Texto da nota",
+    "placeholder": "Escreva ou dite",
+    "welcomeTitle": "Fale, e a ideia fica aqui",
+    "welcomeBody": "Em qualquer janela, aperte {{shortcut}}, fale e aperte de novo. A nota aparece aqui com o dia em que foi feita.",
+    "welcomeNoShortcut": "Use o botão Nota por voz para gravar. A nota aparece aqui com o dia em que foi feita.",
+    "write": "Escrever uma nota"
   },
   "whatsNew": {
     "title": "Novidades no Transcreve.ai v{{version}}"
@@ -1350,7 +1557,8 @@
       "assistant": "Assistente",
       "summary": "Resumo de reunião (LLM)",
       "diagnostics": "Diagnóstico e dados",
-      "appearance": "Aparência"
+      "appearance": "Aparência",
+      "connection": "Conexão"
     },
     "assistant": {
       "provider": {
@@ -1391,6 +1599,10 @@
         "title": "Microfone e sons",
         "description": "Dispositivo de entrada, nível e os sons que confirmam início e fim."
       },
+      "meetings": {
+        "title": "Reuniões",
+        "description": "Quando o app percebe uma reunião, o que ele faz e como grava."
+      },
       "models": {
         "title": "Modelos",
         "description": "Escolha onde sua voz vira texto. Modelos locais funcionam offline e nada sai do computador.",
@@ -1399,10 +1611,6 @@
       "languages": {
         "title": "Idiomas",
         "description": "O idioma em que você dita e o que o modelo ativo suporta."
-      },
-      "api": {
-        "title": "API com chave própria",
-        "description": "Transcreva na nuvem com uma chave sua (chega na v1.1)."
       },
       "summaries": {
         "title": "Resumos de reunião",
@@ -1422,21 +1630,12 @@
       },
       "privacy": {
         "title": "Privacidade",
-        "description": "O que fica neste computador e por quanto tempo."
+        "description": "O que sai deste computador, o que fica guardado nele e como apagar."
       },
       "advanced": {
         "title": "Avançado",
         "description": "Inserção de texto, desempenho e diagnóstico."
       }
-    },
-    "api": {
-      "cardTitle": "Transcrever pela nuvem",
-      "cardBody": "Usada só quando você escolher API acima. A chave ficará no cofre do sistema, nunca em arquivo.",
-      "provider": "Provedor",
-      "model": "Modelo",
-      "key": "Chave de API",
-      "vault": "Ficará guardada no cofre do sistema quando for lançada.",
-      "summaryNote": "O resumo de reuniões usa outra chave, em Inteligência → Resumos de reunião."
     },
     "languages": {
       "supportedBy": "Idiomas suportados por {{model}}"

@@ -55,7 +55,9 @@ const ALWAYS_ON_SETTINGS = {
 
 async function openFlowbar(
   page: import("@playwright/test").Page,
-  settings = ALWAYS_ON_SETTINGS,
+  settings: typeof ALWAYS_ON_SETTINGS & {
+    flowbar_show_notes?: boolean;
+  } = ALWAYS_ON_SETTINGS,
 ): Promise<TauriMock> {
   const mock = await installTauriMock(page, { get_app_settings: settings });
   await page.goto(OVERLAY_URL);
@@ -88,10 +90,14 @@ test.describe("Flow Bar — idle slit & hover actions", () => {
       .toBe(true);
   });
 
-  test("hover reveals the two actions with the configured shortcut tooltip", async ({
+  test("hover reveals the actions with the configured shortcut tooltip", async ({
     page,
   }) => {
-    const mock = await openFlowbar(page);
+    // "Notes" is opt-in (Settings → System → Flow Bar).
+    const mock = await openFlowbar(page, {
+      ...ALWAYS_ON_SETTINGS,
+      flowbar_show_notes: true,
+    });
     const slit = page.locator(".f-idle");
     await expect(slit).toBeVisible();
 
@@ -122,9 +128,19 @@ test.describe("Flow Bar — idle slit & hover actions", () => {
     await notetaker.click();
     expect(mock.calls.map((c) => c.cmd)).toContain("flowbar_start_notetaker");
 
-    // Notes button reveals the Hub (F007 scratchpad lives there).
+    // The Notes button reveals the Hub on the Notes page (F007).
     await notes.click();
     expect(mock.calls.map((c) => c.cmd)).toContain("show_main_window_command");
+    await expect
+      .poll(() =>
+        mock.calls.some(
+          (c) =>
+            c.cmd === "plugin:event|emit" &&
+            c.args.event === "hub://navigate" &&
+            JSON.stringify(c.args.payload).includes("notes"),
+        ),
+      )
+      .toBe(true);
   });
 
   test("session-only mode renders nothing until a session shows", async ({

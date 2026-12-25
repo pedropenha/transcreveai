@@ -539,7 +539,7 @@ impl DictationRepository for SqliteDictationRepository<'_> {
 
     fn latest_completed(&self) -> Result<Option<Dictation>> {
         let mut stmt = self.conn.prepare(&format!(
-            "SELECT {} FROM dictations WHERE raw_text != ''
+            "SELECT {} FROM dictations WHERE raw_text != '' AND mode != 'note'
              ORDER BY created_at DESC, id DESC LIMIT 1",
             COLUMNS
         ))?;
@@ -759,6 +759,21 @@ mod tests {
         let latency: serde_json::Value =
             serde_json::from_str(&d.latency_json).expect("valid latency_json");
         assert_eq!(latency["insert_method"], "type");
+    }
+
+    #[test]
+    fn latest_completed_leaves_voice_notes_out() {
+        let conn = setup();
+        let repo = repo(&conn);
+        let dictated = repo
+            .insert(&NewDictation::new("ditado".to_string(), None))
+            .expect("insert dictation");
+        let mut note = NewDictation::new("nota".to_string(), None);
+        note.mode = crate::voice_notes::HISTORY_MODE.to_string();
+        repo.insert(&note).expect("insert note");
+
+        let found = repo.latest_completed().expect("latest").expect("some");
+        assert_eq!(found.id, dictated.id);
     }
 
     #[test]

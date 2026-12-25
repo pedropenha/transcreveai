@@ -203,11 +203,15 @@ test("Portuguese meeting title fits alongside the separate start and menu button
     .toBe(true);
   await emitTauriEvent(page, "toast://state", DETECTION);
   await expect(page.locator(".ttitle")).toHaveText("Reunião detectada");
-  expect(
-    await page
-      .locator(".ttitle")
-      .evaluate((title) => title.scrollWidth <= title.clientWidth),
-  ).toBe(true);
+  // Polls because the app's font may still be loading on a slow machine, and
+  // the fallback in use until then is wider.
+  await expect
+    .poll(() =>
+      page
+        .locator(".ttitle")
+        .evaluate((title) => title.scrollWidth <= title.clientWidth),
+    )
+    .toBe(true);
   await expect(
     page.getByRole("button", { name: "Iniciar Notetaker" }),
   ).toBeVisible();
@@ -398,7 +402,7 @@ function respondCalls(mock: TauriMock): number {
 }
 
 test.describe("Meeting toast — app icon and dismiss", () => {
-  test("renders the backend icon, the app label and a hover-only dismiss", async ({
+  test("renders the backend icon, the app label and an always-visible dismiss", async ({
     page,
   }) => {
     await openToast(page);
@@ -411,8 +415,8 @@ test.describe("Meeting toast — app icon and dismiss", () => {
     await expect(page.locator(".tapp-icon")).toHaveAttribute("src", png);
     await expect(page.locator(".tsub")).toContainText("Google Meet");
     const dismiss = page.getByRole("button", { name: /dismiss/i });
-    await expect(dismiss).toHaveCSS("opacity", "0");
-    await page.locator(".tcard").hover();
+    // Its ring shows how long the card stays, so it never hides.
+    await expect(dismiss).toBeVisible();
     await expect(dismiss).toHaveCSS("opacity", "1");
   });
 });

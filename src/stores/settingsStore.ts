@@ -4,6 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import type {
   AppSettings as Settings,
   AudioDevice,
+  InsertionSpacing,
+  MeetingSettingsPatch,
   TranscribeAcceleratorSetting,
   OrtAcceleratorSetting,
   ShortcutActivation,
@@ -85,9 +87,38 @@ const DEFAULT_AUDIO_DEVICE: AudioDevice = {
   is_default: true,
 };
 
+/** Meeting preferences share one command, which refuses invalid values. */
+async function updateMeetingSettings(
+  patch: MeetingSettingsPatch,
+): Promise<void> {
+  const result = await commands.meetingSettingsUpdate(patch);
+  if (result.status === "error") throw new Error(result.error.message);
+}
+
 const settingUpdaters: {
   [K in keyof Settings]?: (value: Settings[K]) => Promise<unknown>;
 } = {
+  offline_mode: (value) => commands.changeOfflineModeSetting(value as boolean),
+  meeting_detection_enabled: (value) =>
+    updateMeetingSettings({ meeting_detection_enabled: value }),
+  detect_any_call_enabled: (value) =>
+    updateMeetingSettings({ detect_any_call_enabled: value }),
+  meeting_auto_start: (value) =>
+    updateMeetingSettings({ meeting_auto_start: value }),
+  meeting_auto_stop: (value) =>
+    updateMeetingSettings({ meeting_auto_stop: value }),
+  meeting_toast_position: (value) =>
+    updateMeetingSettings({ meeting_toast_position: value }),
+  meeting_toast_sound: (value) =>
+    updateMeetingSettings({ meeting_toast_sound: value }),
+  meeting_max_minutes: (value) =>
+    updateMeetingSettings({ meeting_max_minutes: value }),
+  meeting_silence_checkin_enabled: (value) =>
+    updateMeetingSettings({ meeting_silence_checkin_enabled: value }),
+  meeting_live_transcript_enabled: (value) =>
+    updateMeetingSettings({ meeting_live_transcript_enabled: value }),
+  meeting_consent_reminder: (value) =>
+    updateMeetingSettings({ meeting_consent_reminder: value }),
   always_on_microphone: (value) =>
     commands.updateMicrophoneMode(value as boolean),
   audio_feedback: (value) =>
@@ -171,8 +202,8 @@ const settingUpdaters: {
     commands.setPostProcessSelectedPrompt(value as string),
   mute_while_recording: (value) =>
     commands.changeMuteWhileRecordingSetting(value as boolean),
-  append_trailing_space: (value) =>
-    commands.changeAppendTrailingSpaceSetting(value as boolean),
+  insertion_spacing: (value) =>
+    commands.changeInsertionSpacingSetting(value as InsertionSpacing),
   log_level: (value) => commands.setLogLevel(value as any),
   app_language: (value) => commands.changeAppLanguageSetting(value as string),
   theme: (value) => commands.changeThemeSetting(value as string),
@@ -364,9 +395,13 @@ export const useSettingsStore = create<SettingsStore>()(
         if (settings) {
           set({ settings: { ...settings, [key]: originalValue } });
         }
-        if (key === "translation_model_id") {
-          toast.error(i18n.t("settings.translatedDictation.saveFailed"));
-        }
+        toast.error(
+          i18n.t(
+            key === "translation_model_id"
+              ? "settings.translatedDictation.saveFailed"
+              : "settings.saveFailed",
+          ),
+        );
       } finally {
         setUpdating(updateKey, false);
       }

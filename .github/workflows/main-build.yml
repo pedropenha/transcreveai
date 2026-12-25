@@ -40,9 +40,6 @@ jobs:
           - platform: "windows-latest"
             args: "--bundles nsis"
             target: "x86_64-pc-windows-msvc"
-          - platform: "windows-11-arm"
-            args: "--target aarch64-pc-windows-msvc --bundles nsis"
-            target: "aarch64-pc-windows-msvc"
 
     uses: ./.github/workflows/build.yml
     with:

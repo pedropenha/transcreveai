@@ -137,6 +137,15 @@ pub enum PipelineOutcome {
     Cancelled,
 }
 
+/// `session://state.mode` of a session started by `binding_id`.
+fn session_mode(binding_id: &str) -> &'static str {
+    match binding_id {
+        "transcribe_translate" => "translation",
+        crate::voice_notes::VOICE_NOTE_BINDING => "note",
+        _ => "dictation",
+    }
+}
+
 /// Payload of `session://state` (contracts.md §5): `{ session_id, state,
 /// mode, error? }` plus optional `notice` and `pending` for the Flow Bar.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -147,7 +156,7 @@ pub(crate) struct SessionStateEvent {
     /// "idle" | "arming" | "recording" | "transcribing" | "processing" |
     /// "inserting" | "done" | "error"
     pub state: &'static str,
-    /// Session mode; only dictation exists in v1 (command/note are v1.1+).
+    /// "dictation" | "translation" | "note"
     pub mode: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
@@ -615,15 +624,10 @@ impl CoordinatorState {
                 .map(|s| s.id.clone())
                 .or_else(|| self.last_session_id.clone()),
             state: self.stage.name(),
-            mode: if self
+            mode: self
                 .stage
                 .session()
-                .is_some_and(|s| s.binding_id == "transcribe_translate")
-            {
-                "translation"
-            } else {
-                "dictation"
-            },
+                .map_or("dictation", |s| session_mode(&s.binding_id)),
             error,
             notice: notice.map(str::to_string),
             pending: self.pending.len(),

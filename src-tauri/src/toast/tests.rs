@@ -1,3 +1,4 @@
+use super::suppression::*;
 use super::*;
 
 struct FixedSource(Option<i32>);
@@ -217,4 +218,38 @@ fn auto_started_detection_is_not_pending() {
 fn ask_detection_is_pending_once_collapsed() {
     let state = state_with(true, Some(detection(Some("ask"))));
     assert!(pending_detection(&state).is_some());
+}
+
+fn notice(kind: &str, action: Option<&str>) -> ToastNotice {
+    ToastNotice {
+        kind: kind.into(),
+        message: "mensagem".into(),
+        action: action.map(Into::into),
+        meeting_id: None,
+    }
+}
+
+fn state_with_notice(current: ToastNotice) -> ToastState {
+    ToastState {
+        notice: Some(current),
+        ..ToastState::default()
+    }
+}
+
+#[test]
+fn confirmation_replaces_nothing_an_old_confirmation_or_a_plain_notice() {
+    assert!(confirmation_fits(&ToastState::default(), "note_saved"));
+    let previous = state_with_notice(notice("note_saved", Some("open_notes")));
+    assert!(confirmation_fits(&previous, "note_saved"));
+    let plain = state_with_notice(notice("warning", None));
+    assert!(confirmation_fits(&plain, "note_saved"));
+}
+
+#[test]
+fn confirmation_yields_to_what_still_needs_an_answer() {
+    // Collapsed too: replacing it would lose the amber dot's detection.
+    let pending = state_with(true, Some(detection(None)));
+    assert!(!confirmation_fits(&pending, "note_saved"));
+    let checkin = state_with_notice(notice("meeting_checkin", Some("checkin")));
+    assert!(!confirmation_fits(&checkin, "note_saved"));
 }

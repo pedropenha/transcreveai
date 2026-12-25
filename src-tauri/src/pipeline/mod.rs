@@ -21,6 +21,7 @@
 mod cleanup;
 mod dictionary;
 mod normalize;
+mod punctuation;
 mod voice_commands;
 
 pub use cleanup::default_light_filler_words;
@@ -223,7 +224,7 @@ pub(crate) fn token_core(token: &str) -> String {
 /// Fail-open fica com o chamador, como em [`run`]: um pânico aqui nunca deve
 /// descartar texto que o motor já produziu.
 pub fn run_transcript(input: &PipelineInput) -> String {
-    let text = normalize::run(&input.text);
+    let text = normalize::run(&input.text, &input.custom_words);
     let text = dictionary::run(&text, &input.custom_words, input.word_correction_threshold);
     // FR-004-11/12: `none` pula a etapa; `medium`/`high` exigem LLM (v1.1+) e
     // na v1 degradam para a `light` determinística.
@@ -241,7 +242,7 @@ pub fn run(input: &PipelineInput) -> PipelineOutput {
     let mut stages = Vec::with_capacity(4);
     let mut text = input.text.clone();
 
-    let next = normalize::run(&text);
+    let next = normalize::run(&text, &input.custom_words);
     stages.push(StageTrace {
         stage: PipelineStage::Normalize,
         changed: next != text,

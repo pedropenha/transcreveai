@@ -547,7 +547,7 @@
 @container (max-width: 419px) {
   .tmeeting .trow {
     padding: 0 12px;
-    gap: 10px;
+    gap: 8px;
   }
   .tmeeting .tapp-icon {
     width: 36px;
@@ -558,7 +558,7 @@
     display: none;
   }
   .tmeeting .tsplit-main {
-    padding: 0 12px;
+    padding: 0 10px;
     font-size: 12px;
   }
   .tmeeting .tsplit-chevron {

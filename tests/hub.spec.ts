@@ -119,7 +119,7 @@ test.describe("hub webview (mocked Tauri IPC)", () => {
 });
 
 test.describe("hub shell (Papel & Anil)", () => {
-  test("Ctrl+1..5 and Ctrl+, switch sections", async ({ page }) => {
+  test("Ctrl+1..6 and Ctrl+, switch sections", async ({ page }) => {
     await installTauriMock(page);
     await page.goto("/");
     await expect(
@@ -129,7 +129,7 @@ test.describe("hub shell (Papel & Anil)", () => {
       }),
     ).toBeVisible();
 
-    await page.keyboard.press("Control+3");
+    await page.keyboard.press("Control+4");
     await expect(
       page.getByRole("heading", { level: 1, name: "Dictionary", exact: true }),
     ).toBeVisible();
@@ -138,7 +138,7 @@ test.describe("hub shell (Papel & Anil)", () => {
       "page",
     );
 
-    await page.keyboard.press("Control+5");
+    await page.keyboard.press("Control+6");
     await expect(page.getByRole("heading", { name: "Help" })).toBeVisible();
 
     await page.keyboard.press("Control+Comma");
@@ -182,9 +182,9 @@ test.describe("hub shell (Papel & Anil)", () => {
   test("v1.1 entries are disabled and never navigate", async ({ page }) => {
     await installTauriMock(page);
     await page.goto("/");
-    const notes = page.getByTitle("Notes · Coming in v1.1");
-    await expect(notes).toHaveAttribute("aria-disabled", "true");
-    await notes.click({ force: true });
+    const assistant = page.getByTitle("Assistant · Coming in v1.1");
+    await expect(assistant).toHaveAttribute("aria-disabled", "true");
+    await assistant.click({ force: true });
     await expect(
       page.getByRole("heading", {
         level: 1,

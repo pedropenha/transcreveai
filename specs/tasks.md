@@ -15,19 +15,24 @@ Código herdado segue a política do [plan.md §11](architecture/plan.md#11-enge
 
 Conforme o [ADR-0002](../docs/adr/0002-escopo-v1.md), o release v1 = **ditado + notetaker de reuniões + todas as telas**. Tarefas marcadas **(v1.1+)** estão fora do escopo; as demais listadas nas fases 0–3 são v1. O plano original era um `bun run tauri build` local sem updater; na prática o release passou a sair pelo `release.yml` com updater próprio (ver T-049).
 
-**Status em 2026-12-03:** a v1 está publicada — `1.0.0` (2026-10-10), `1.0.4` (2026-10-12) e `1.0.5-beta.1` (2026-10-14). O que falta para uma versão estável final está em [Pendências para a versão final](#pendências-para-a-versão-final), levantado confrontando este arquivo com o histórico de commits.
+**Status em 2026-12-24:** a v1 está publicada: `1.0.0` (2026-10-10), `1.0.4` (2026-10-12) e `1.0.5` (2026-12-09). O que falta está em [Ordem do que falta](#ordem-do-que-falta), levantado em [levantamento-pendencias.md](../docs/research/levantamento-pendencias.md).
 
-## Pendências para a versão final
+**Windows ARM64 fora da publicação** (decisão do usuário, 2026-12-24): não há usuários conhecidos. Os workflows geram Windows x64, macOS e Linux.
 
-Resumo do que está aberto (detalhes em cada tarefa):
+**Compilação e testes no GitHub** (decisão do usuário, 2026-12-24): testes Rust, clippy, cobertura e Playwright rodam no GitHub Actions, por pull request para a branch de integração. A aceitação é do usuário, no app atualizado.
 
-1. **Windows:** detecção de reunião corrigida (**T-119**, validada com o Meet; falta smoke com Teams e Zoom) e toast com contagem de 30 s + "Reunião detectada" no Notetaker (**T-120**, falta aceitação manual).
-2. **Funcionalidade v1 ainda não construída:** T-046 ("O que é enviado" e "Apagar todos os dados").
-3. **Implementado, falta aceitação manual/nativa:** T-044, T-045 (confirmar se a T-118 já a cobre no Windows), T-093, pendências do redesign Papel & Anil e da validação Vidro & Anil.
-4. **macOS — implementado, falta smoke:** T-105, T-106, T-107, T-109.
-5. **Release:** assinatura de código (resto da T-049).
-6. **Planejado para 1.1.0:** T-116 (CLIs embutidos); conectores — Notion na etapa 2 (T-097/T-098/T-103), T-104 e checkpoints T-100.
-7. **Backlog v1.1+/v2:** T-014, T-017, T-032, T-041 (restante), T-051..T-057, T-081 (fallback), T-082..T-085.
+## Ordem do que falta
+
+Aprovada pelo usuário em 2026-12-24. Toda tarefa aberta deste arquivo aparece aqui uma vez.
+
+| Etapa                            | Tarefas                                                                                                                                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1.0.6** — fechar a v1          | T-130 (HTTPS), T-121 e T-122 (espaços), T-057 (notas por voz), T-131 (tela de reuniões), T-046 (dados e privacidade), T-132 (CI verde)                                                          |
+| **Aceitação da 1.0.6** — usuário | T-119 e T-120 (Teams e Zoom), T-044, T-045, T-093, T-100 (Azure DevOps), aceitação do Papel & Anil e do Vidro & Anil                                                                            |
+| **1.1** — qualidade e áudio      | T-129 com T-017 (medição, modelo, vocabulário), T-133 (áudio de reunião), T-134 (atalho), T-135 (opções sem tela), T-116 (Codex e Claude), T-123 e T-124 (arquivos), T-125 a T-127 (legenda)    |
+| **1.2** — texto inteligente      | T-051 e T-055 (limpeza por IA), T-052 (snippets), T-053 (substituições), T-054 (estilos), T-128 (legenda em português, se passar na T-125)                                                      |
+| **1.3** — voz                    | T-056 (modo comando)                                                                                                                                                                            |
+| **Sem data**                     | T-041 (resto da Flow Bar, adiado para a v2), T-082 (quem falou), T-136 (mais apps de reunião), T-081, T-032, T-085, T-084 e T-105 a T-107 e T-109 (macOS e Linux), T-049 (assinatura de código) |
 
 ## Fluxo de cada tarefa
 
@@ -93,7 +98,7 @@ Evidências e limites: [relatório da etapa 6](../docs/design/stage6-validation.
 - [x] **T-011** **Adaptar** VAD (Silero v4 + Earshot, `audio_toolkit/vad/`): aparar silêncio e "nada ouvido". — Refs: FR-002-14, FR-003-11
 - [x] **T-012** **Estender** (refatorar) `managers/transcription.rs` (2.529 linhas, centrado no motor local) para o trait `SttProvider` + orquestrador com retry/fallback, dividindo o arquivo por domínio. — Refs: [contracts §2](architecture/contracts.md#2-sttprovider), FR-003-16
 - [x] **T-013** [P] **Adaptar** provedor local whisper (`transcribe-cpp`): ciclo de vida do modelo e descarregar por ociosidade (existem), dicas de vocabulário (`custom_words`); verificar ou construir o filtro de alucinação. — Refs: FR-003-09, FR-003-12, FR-003-13, AC-003-05
-- [ ] **T-014** [P] **(v1.1+)** Provedores `openai`, `groq`, `openai_compat` (multipart, divisão > 20 MB, timeouts). O Handy não tem STT em nuvem. Adiada: na v1 só existe STT local (ADR-0002). — Refs: FR-003-14..16, AC-003-07
+- [x] **T-014** [P] **(v1.1+)** Provedores `openai`, `groq`, `openai_compat` (multipart, divisão > 20 MB, timeouts). O Handy não tem STT em nuvem. Adiada: na v1 só existe STT local (ADR-0002). — Refs: FR-003-14..16, AC-003-07 _**Cancelada** em 2026-12-24 ([ADR-0007](../docs/adr/0007-sem-nuvem-e-sem-notion.md))._
 - [x] **T-015** [P] **Adaptar** gerenciador de modelos (`managers/model.rs`, `catalog/`: download retomável + SHA-256 já existem): verificar detecção de hardware, importar/excluir e espaço em disco. — Refs: FR-003-05..08, AC-003-01, AC-003-08, FR-011-24
 - [x] **T-016** [P] **Migrar** segredos: hoje o Handy guarda `post_process_api_keys` em texto puro no `settings.json`. Mover para o cofre do SO (`keyring`), com `secret_set`/`secret_clear`, e remover as chaves do JSON na migração. Na v1 cobre a chave do LLM BYOK (T-050, resumo de reunião). Passa por `ecc:security-reviewer`. Pré-requisito da v1. — Refs: FR-011-01..05, AC-011-01
 - [ ] **T-017** **(v1.1+)** Baseline de WER/latência com a skill `benchmark` sobre os fixtures WAV da T-009. — Refs: NFR-003-02
@@ -122,7 +127,7 @@ Evidências e limites: [relatório da etapa 6](../docs/design/stage6-validation.
 - [x] **T-043** [P] Modelos & Provedores — **só modelos locais na v1** (listar, baixar, importar, excluir, selecionar para ditado/reunião). Adicionar/testar provedores em nuvem volta na v1.1+ com a T-014. — Refs: FR-003-01..04, AC-003-01, AC-003-08
 - [ ] **T-044** [P] **UI implementada; aceitação manual com o usuário.** Configurações (Geral com captura de atalho e medidor de mic; Sistema; Privacidade; Avançado — inclui limite de gravação e tamanho da fila de sessões) + Dicionário (vocab + lista editável de muletas da limpeza `light`, T-035), reorganizando as telas herdadas conforme a F010. — Refs: FR-010-07..10, FR-010-12, FR-002-02..03, FR-004-12
 - [ ] **T-045** **Adaptar** onboarding herdado: manter a escolha de modelo local e a opção de reabrir. Sem campo de prática, por decisão do usuário em 2026-10-03. Na etapa de transcrição, o usuário **escolhe o modelo local**; `large-v3-turbo` é o default recomendado (a detecção de hardware informa o rótulo, não impõe). Sem opção de nuvem na v1. — Refs: FR-010-16..17, FR-003-05, AC-010-01..02
-- [ ] **T-046** **Transparência e exclusão unificada de dados.** Ditado local, bloqueio offline na bandeja e controles de retenção já existem. Restam a explicação "O que é enviado", "Apagar todos os dados" (inclui áudio de sessões falhas, T-022) e aceitação do bloqueio offline. Não inclui tornar assistente/resumos locais; o router atual bloqueia todos os LLMs em modo offline, inclusive localhost. — Refs: FR-011-06..13, AC-011-02, AC-011-04, AC-011-06
+- [x] **T-046** **Transparência e exclusão unificada de dados.** Página Privacidade com o modo offline, "O que é enviado" e "Apagar todos os dados" (inclui áudio de sessões falhas, T-022). O modo offline deixa de pausar a detecção de reuniões e de bloquear um provedor em `localhost`: nenhum dos dois usa a rede. — Refs: FR-011-06..13, AC-011-02, AC-011-04, AC-011-06
 
 ### Release
 
@@ -138,7 +143,7 @@ Evidências e limites: [relatório da etapa 6](../docs/design/stage6-validation.
 - [ ] **T-054** [P] **(v1.1+)** Perfis de app/estilos + tela. — Refs: FR-004-17..20, AC-004-07..08
 - [ ] **T-055** **(v1.1+)** Evals de prompts (limpeza e comando) com a skill `eval-harness`. — Refs: NFR-004-02, FR-006-13
 - [ ] **T-056** **(v1.1+)** Command Mode: captura de seleção, prompt, substituir/gerar. — Refs: FR-006-01..11, AC-006-01..05
-- [ ] **T-057** [P] **(v1.1+)** Notas por voz + Scratchpad (editor, busca, fixar, copiar Markdown). — Refs: FR-007-01..08, AC-007-01..04
+- [x] **T-057** **Notas por voz (1.0.6).** Atalho, gravação que vira nota, página no Hub no estilo do Notas da Apple: grupos por dia, data no topo, busca, salvamento automático, fixar, excluir com desfazer. — Refs: FR-007-01, 02, 04..08, 12..15; AC-007-01..06
 
 ## Fase 3 — Reuniões (v1)
 
@@ -160,7 +165,7 @@ Evidências e limites: [relatório da etapa 6](../docs/design/stage6-validation.
 - [x] **T-080** [P] **(v1.1+)** **Adaptar** Parakeet local (já vem do Handy via `transcribe-rs`/ONNX): verificar pt-BR e expor atrás do `SttProvider`. Pode ser antecipada. — Refs: F003 _Entregue na prática pela T-109 e pela T-118: Parakeet TDT 0.6B v3 é o modelo padrão do onboarding em pt-BR (`SETUP_MODEL_SLUG`)._
 - [ ] **T-081** [P] **(v1.1+)** **Adaptar** whisper com Vulkan (herdado: `transcribe-cpp` com backends dinâmicos no x86*64, dispositivo `Auto` com fallback para CPU): verificar o fallback automático, o log e o rótulo na UI. — Refs: FR-003-10 \_Parcial: backend Vulkan carregado por padrão e selo GPU por modelo (T-111/T-112); falta verificar o fallback automático para CPU e o rótulo na UI.*
 - [ ] **T-082** [P] Diarização da trilha `system` + deduplicação de eco. — Refs: FR-003-19, FR-009-11
-- [ ] **T-083** [P] Provedor Deepgram. — Refs: F003
+- [x] **T-083** [P] Provedor Deepgram. — Refs: F003 _**Cancelada** em 2026-12-24 ([ADR-0007](../docs/adr/0007-sem-nuvem-e-sem-notion.md))._
 - [ ] **T-084** Port macOS e Linux (validar build, atalhos, colagem e overlay; o código herdado já compila nas duas plataformas). Herdado da T-001: validar o empacotamento Nix renomeado (`flake.nix`, `nix/`, cache `handy-computer` no `nix-check.yml`) e trocar o link de ajuda do Secure Input no macOS (`SecureInputWarning.tsx`, hoje na documentação do Handy).
 - [ ] **T-085** Auditoria de acessibilidade (`accessibility`) e latência (`latency-critical-systems`, `benchmark`).
 
@@ -212,11 +217,11 @@ Jornada confirmada em [notetaker.md](features/013-connectors/notetaker.md); OAut
 
 Iniciar após checkpoint autenticado da etapa 1 (T-100); não exige concluir os critérios de escrita antes desse checkpoint.
 
-- [ ] **T-104** **Estender — consulta somente-leitura pelo assistente.** Comando explícito na UI do assistente para consultar conexão permitida (work items/sprints/wikis Azure, páginas Notion); backend executa leitura allowlisted e injeta contexto limitado rotulado como não confiável, com links de origem; funciona por injeção com Codex/BYOK sem tool calling. Nenhuma capability de escrita existe nesse caminho; prompts pedindo criação orientam a revisão da reunião. Depende de: gate etapa 1 (T-100). — Refs: FR-013-06,20,32,33; AC-013-29,30. _Só planejada (`b40c783`); nenhum código no assistente ainda._
-- [ ] **T-097** **Estender — propostas e publicação confirmada.** Resumo atual como origem; criação manual e sugestões estruturadas Codex/BYOK de Task/Feature/item de backlog e destinos candidatos; aprovação com defaults resolvidos, journal, hierarquia, reconciliação e cancelamento. Depende de: gate etapa 1, T-090, T-099, T-102. — Refs: FR-013-09..14,17,18,20,22,23,26..31; AC-013-03,04,08..10,13,14,22..28. _Azure DevOps entregue em `07aea7c`; **falta o Notion**._
-- [ ] **T-098** **Estender — ações no resumo e revisão.** Aba Resumo e detalhe do Hub com Enviar ao Notion, Criar item Azure e Sugerir itens IA; seleção página/modo, cartões, projeto/backlog/tipo/pai/sprint editáveis, revisão por item e estados localizados. Depende de: T-097, T-101, T-102. — Refs: FR-013-09,11,12,14,21,22,26..31; AC-013-04,12,14,22..28. _Azure DevOps entregue em `07aea7c`; **falta o Notion**._
-- [ ] **T-103** **Estender — vínculo reunião ↔ recurso remoto.** Persistir página/item/link por reunião/versão/operação; diferenciar vincular e publicar; resumo regenerado não duplica nem sincroniza; referências visíveis após reinício e isolamento por meeting*id. Depende de: T-097. — Refs: FR-013-27,30,31; AC-013-23,26,27. \_Azure DevOps entregue em `07aea7c`; **falta o Notion**.*
-- [ ] **T-100** **Validar — dois checkpoints.** Primeiro validar etapa 1 após T-099 (OAuth/refresh, defaults, diagnóstico/leitura e MCP real). Depois validar etapa 2 após T-098/T-103/T-104 (Notion/pai/sprint/backlog, IA manual/Codex/BYOK, offline/revogação, conflitos/duplicação/vínculos, consulta pelo assistente sem escrita). ECC, TDD/cobertura >=80%, revisão segurança/Rust/React e smoke Windows autenticado. Checkbox só fecha após ambos; gate etapa 1 registrado separadamente. — Refs: AC-013-01..28, NFR-013-01..05. Evidências futuras: `docs/design/t100-connectors-validation.md`.
+- [x] **T-104** **Estender — consulta somente-leitura pelo assistente.** Comando explícito na UI do assistente para consultar conexão permitida (work items/sprints/wikis Azure, páginas Notion); backend executa leitura allowlisted e injeta contexto limitado rotulado como não confiável, com links de origem; funciona por injeção com Codex/BYOK sem tool calling. Nenhuma capability de escrita existe nesse caminho; prompts pedindo criação orientam a revisão da reunião. Depende de: gate etapa 1 (T-100). — Refs: FR-013-06,20,32,33; AC-013-29,30. _Só planejada (`b40c783`); nenhum código no assistente ainda._ _**Cancelada** em 2026-12-24 ([ADR-0007](../docs/adr/0007-sem-nuvem-e-sem-notion.md))._
+- [x] **T-097** **Estender — propostas e publicação confirmada.** Resumo atual como origem; criação manual e sugestões estruturadas Codex/BYOK de Task/Feature/item de backlog e destinos candidatos; aprovação com defaults resolvidos, journal, hierarquia, reconciliação e cancelamento. Depende de: gate etapa 1, T-090, T-099, T-102. — Refs: FR-013-09..14,17,18,20,22,23,26..31; AC-013-03,04,08..10,13,14,22..28. _Azure DevOps entregue em `07aea7c`; **falta o Notion**._ _Fechada em 2026-12-24: a parte do Notion foi encerrada ([ADR-0007](../docs/adr/0007-sem-nuvem-e-sem-notion.md))._
+- [x] **T-098** **Estender — ações no resumo e revisão.** Aba Resumo e detalhe do Hub com Enviar ao Notion, Criar item Azure e Sugerir itens IA; seleção página/modo, cartões, projeto/backlog/tipo/pai/sprint editáveis, revisão por item e estados localizados. Depende de: T-097, T-101, T-102. — Refs: FR-013-09,11,12,14,21,22,26..31; AC-013-04,12,14,22..28. _Azure DevOps entregue em `07aea7c`; **falta o Notion**._ _Fechada em 2026-12-24: a parte do Notion foi encerrada ([ADR-0007](../docs/adr/0007-sem-nuvem-e-sem-notion.md))._
+- [x] **T-103** **Estender — vínculo reunião ↔ recurso remoto.** Persistir página/item/link por reunião/versão/operação; diferenciar vincular e publicar; resumo regenerado não duplica nem sincroniza; referências visíveis após reinício e isolamento por meeting*id. Depende de: T-097. — Refs: FR-013-27,30,31; AC-013-23,26,27. \_Azure DevOps entregue em `07aea7c`; **falta o Notion**.* _Fechada em 2026-12-24: a parte do Notion foi encerrada ([ADR-0007](../docs/adr/0007-sem-nuvem-e-sem-notion.md))._
+- [ ] **T-100** **Validar — dois checkpoints.** Primeiro validar etapa 1 após T-099 (OAuth/refresh, defaults, diagnóstico/leitura e MCP real). Depois validar etapa 2 após T-098/T-103/T-104 (Notion/pai/sprint/backlog, IA manual/Codex/BYOK, offline/revogação, conflitos/duplicação/vínculos, consulta pelo assistente sem escrita). ECC, TDD/cobertura >=80%, revisão segurança/Rust/React e smoke Windows autenticado. Checkbox só fecha após ambos; gate etapa 1 registrado separadamente. — Refs: AC-013-01..28, NFR-013-01..05. Evidências futuras: `docs/design/t100-connectors-validation.md`. _Desde 2026-12-24, só Azure DevOps._
 
 ### Paridade macOS — ditado e reunião (T-105..T-110)
 
@@ -263,6 +268,34 @@ Relatado em 2026-12-03: no Windows o app parou de reconhecer reuniões (o toast 
 
 - [ ] **T-119** **S1 do Windows via sessões WASAPI de captura.** Causa raiz: o Windows 11 26H2 (build 26300) parou de atualizar `CapabilityAccessManager\ConsentStore\microphone\*\LastUsedTimeStart/Stop` no registro — os valores congelaram na data da atualização (06/10/2026 nesta máquina) —, então o monitor nunca via o mic em uso. A mudança do macOS (T-117) não afetou o caminho do Windows. Novo `WasapiSessionSource` (`meeting/audio_sessions.rs`): enumera as sessões `Active` de todos os endpoints de captura (`IAudioSessionManager2`/`IAudioSessionControl2`), pid → exe; `msedgewebview2.exe` é atribuído ao ancestral não-WebView2 (Teams novo); `since_ms` = primeira vez que a sessão foi vista, esquecido quando some (AC-008-07). O leitor do ConsentStore foi removido. Testes: filtro de sessões, dedup, atribuição WebView2 (ciclo, órfão, caixa), `since_ms` estável. Smoke com Google Meet no Chrome em 2026-12-07: detectado e toast exibido. Falta: smoke com Teams e Zoom. — Refs: FR-008-01, F008.
 - [ ] **T-120** **Toast de reunião: contagem de 30 s no ✕ e "Reunião detectada" no Notetaker.** O recolhimento passou de 60 s para 30 s; o ✕ fica sempre visível com um anel que se esvazia (pausa no hover e com o ▾ aberto) e substitui o timer rearmado a cada movimento do mouse. Recolhido sem resposta, o Notetaker mostra o cartão "Reunião detectada" (logo do app, "Iniciar Notetaker", dispensar), lido por `toast_pending_detection` ao montar e depois por `toast://state`; some quando a reunião termina, a gravação começa ou o usuário responde. ✕ manual continua dispensando (AC-008-07). Testes: `pending_detection` (Rust), `meetingCountdownRunning` e `detectedMeeting` (TS). Falta: aceitação manual com reunião real. — Refs: FR-008-10, AC-008-02, AC-008-07.
+
+## Fase 7 — Espaços, arquivos e áudio do computador (proposta de 2026-12-24)
+
+Aprovada pelo usuário em 2026-12-24. Exceção à paridade com o Wispr Flow: [ADR-0006](../docs/adr/0006-audio-do-computador-e-arquivos.md). Specs: [F014](features/014-dictation-spacing/spec.md), [F015](features/015-file-transcription/spec.md), [F016](features/016-live-captions/spec.md).
+
+- [x] **T-121** **Estender — espaço entre ditados seguidos.** Primeiro verificar se o hook sinaliza edição e clique do mouse sem guardar teclas; depois `insertion_spacing` com migração, função pura de decisão e aplicação no ponto de inserção. — Refs: FR-014-01..05; AC-014-01..05, 07
+- [x] **T-122** [P] **Estender — espaço após pontuação e emenda do streaming.** Etapa 1 do pipeline com tabela de exceções; separador no texto final do streaming; exemplos reais do usuário como testes. — Refs: FR-014-10..12; AC-014-06, 08
+- [ ] **T-123** **Decodificador de arquivos.** Validar o adaptador Opus com o `symphonia` 0.5.5 nas três plataformas; leitura incremental, detecção por conteúdo, limites e arquivos corrompidos. Passa por `ecc:security-reviewer`. — Refs: FR-015-02, 03; NFR-015-02, 04; AC-015-02, 06
+- [ ] **T-124** **Página Arquivos.** Fila, blocos com corte no silêncio, prioridade do ditado, progresso, cancelar, copiar e salvar, persistência e retenção. Depende de: T-122, T-123, T-129. — Refs: FR-015-01, 04..10; AC-015-01, 03..05, 07, 08
+- [ ] **T-125** [P] **Portão da legenda e da tradução (medição).** Protótipo descartável: som do sistema → Nemotron (legenda) e → Canary 1B v2 (inglês → português); atraso, qualidade, memória de vídeo e captura no mudo. Resultado em `docs/relatorios/`. — Refs: F016, "Portão da tradução"; NFR-016-01, 03
+- [ ] **T-126** **Sessão de legenda.** `caption_toggle`, captura só do sistema, streaming, descarte de atraso e convivência com ditado e Notetaker. Depende de: T-125. — Refs: FR-016-01..05, 20, 21; AC-016-02, 04..06
+- [ ] **T-127** **Janela de legenda.** Sem foco, topo, linhas, tamanho, arrastar, indicador e avisos. Depende de: T-126. — Refs: FR-016-10..14; AC-016-01, 03, 05
+- [ ] **T-128** **(v1.2)** **Legenda em português.** Só se a T-125 aprovar: idioma de destino no plano do motor, corte por pausa e seletor. Depende de: T-127. — Refs: FR-016-30..32; AC-016-07, 08
+- [ ] **T-129** **Medição de qualidade.** Conjunto de ditados reais e trechos de reunião com referência; comparar o Parakeet v3 com o Parakeet Ultra e o Cohere Transcribe 2.0, depois vocabulário no Parakeet; blocos de 60 s contra cortes curtos, com e sem o resgate de idioma. Exige testar a atualização da `transcribe-cpp`. Áudios fora do git. Método e regra de decisão em [qualidade-transcricao.md](../docs/research/qualidade-transcricao.md). Não depende do ADR-0006 e vem antes da T-124. — Refs: F003, F009; FR-015-04
+
+## Fase 8 — Lacunas achadas no levantamento (2026-12-24)
+
+Itens que as specs pedem e que não tinham tarefa própria, ou cuja tarefa foi marcada como pronta sem estar completa. Detalhes em [levantamento-pendencias.md](../docs/research/levantamento-pendencias.md).
+
+- [x] **T-130** **Exigir HTTPS no provedor personalizado**, exceto para servidor local. Validar ao salvar e antes de enviar, para cobrir endereços já gravados. Passa por `ecc:security-reviewer`. — Refs: FR-011-06; AC-011-06
+- [x] **T-131** **Tela de configurações de reunião.** Ligar e desligar a detecção, listar e apagar regras por app, início e fim automáticos, duração máxima. Completa T-061, T-064 e T-069. — Refs: FR-008-15, FR-009-08
+- [x] **T-132** **CI verde.** Catraca de dívida, assinatura no build de teste do macOS e os dois testes de tela desatualizados (`flowbar.spec.ts`, `toast.spec.ts`). — Refs: ADR-0001
+- [ ] **T-133** **Exclusão automática do áudio de reuniões**, com aviso antes de apagar gravações que já existem. — Refs: data-model.md
+- [ ] **T-134** **Recuperar o atalho sozinho** quando o hook morrer de vez, e avisar o usuário se não conseguir. — Refs: F002
+- [ ] **T-135** **Opções que existem sem tela ou sem efeito.** Ocultar em tela cheia (FR-001-11), duplo toque (T-021), repetir transcrição com outro modelo (AC-010-03), modelos de resumo (T-067), reabrir o onboarding (FR-010-17), método de inserção.
+- [ ] **T-136** **Mais apps de reunião**: Slack, Discord, WhatsApp, Whereby e Jitsi. — Refs: F008
+
+---
 
 ## Dependências (resumo)
 
