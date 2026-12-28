@@ -17,7 +17,7 @@ use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{define_class, AnyThread, DefinedClass};
-use objc2_core_audio_types::AudioBufferList;
+use objc2_core_audio_types::{AudioBuffer, AudioBufferList};
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::{CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess};
 use objc2_core_media::{
@@ -59,6 +59,8 @@ fn permission_denied() -> String {
 }
 
 fn describe(error: *mut NSError) -> String {
+    // SAFETY: the pointer is null-checked here, and both callers pass the NSError
+    // argument of an SCK completion handler, which is alive until it returns.
     NonNull::new(error)
         .map(|err| unsafe { err.as_ref().localizedDescription().to_string() })
         .unwrap_or_else(|| "unknown ScreenCaptureKit error".to_string())
@@ -86,6 +88,8 @@ define_class!(
 
     unsafe impl NSObjectProtocol for LoopbackHandler {}
 
+    // SAFETY: selector, argument and return types are those the protocol declares;
+    // SCK passes live objects for the duration of the callback.
     unsafe impl SCStreamOutput for LoopbackHandler {
         /// SCK audio callback (serial `sampleHandlerQueue`): pull the PCM out
         /// of the CMSampleBuffer and push it into the worker's ring. Any
@@ -105,6 +109,8 @@ define_class!(
         }
     }
 
+    // SAFETY: selector, argument and return types are those the protocol declares;
+    // SCK passes live objects for the duration of the callback.
     unsafe impl SCStreamDelegate for LoopbackHandler {
         /// The OS stopped the stream (permission revoked, SCK error): the
         /// worker's next `failure()` poll detaches and the backoff loop
@@ -128,6 +134,8 @@ impl LoopbackHandler {
     fn push_samples(&self, sample_buffer: &CMSampleBuffer) {
         // First call with a null list asks for the required size.
         let mut needed = 0usize;
+        // SAFETY: a null list of size 0 only asks for the size; `needed` is a live
+        // usize out-param and the remaining out-param may be null.
         let status = unsafe {
             sample_buffer.audio_buffer_list_with_retained_block_buffer(
                 &mut needed,
@@ -142,8 +150,11 @@ impl LoopbackHandler {
         if status != 0 || needed == 0 {
             return;
         }
-        let mut storage = vec![0u8; needed];
+        // u64 and not u8: an AudioBufferList must be aligned to 8 bytes.
+        let mut storage = vec![0u64; needed.div_ceil(std::mem::size_of::<u64>())];
         let mut block_raw: *mut CMBlockBuffer = null_mut();
+        // SAFETY: `storage` is aligned for the list and has the `needed` bytes
+        // the first call asked for; `block_raw` is a live out-param.
         let status = unsafe {
             sample_buffer.audio_buffer_list_with_retained_block_buffer(
                 null_mut(),
@@ -156,16 +167,26 @@ impl LoopbackHandler {
             )
         };
         // `retained_block_buffer` hands ownership: release at scope end.
+        // SAFETY: the pointer is null-checked and carries the +1 reference returned
+        // by the call above, transferred here exactly once.
         let _block = NonNull::new(block_raw).map(|ptr| unsafe { CFRetained::from_raw(ptr) });
         if status != 0 {
             return;
         }
-        let list = unsafe { &*storage.as_ptr().cast::<AudioBufferList>() };
-        let count = list.mNumberBuffers as usize;
+        let list = storage.as_ptr().cast::<AudioBufferList>();
+        // SAFETY: the call above succeeded, so `storage` starts with an
+        // initialized list, aligned and alive until the end of this function.
+        let count = unsafe { (*list).mNumberBuffers } as usize;
         if count == 0 {
             return;
         }
-        let buffers = unsafe { std::slice::from_raw_parts(list.mBuffers.as_ptr(), count) };
+        // SAFETY: the list is followed by its `count` buffers, all written by
+        // the call above. The address comes from `storage` and not from the
+        // one-element array the struct declares, so it covers all of them.
+        let buffers = unsafe {
+            let first = std::ptr::addr_of!((*list).mBuffers).cast::<AudioBuffer>();
+            std::slice::from_raw_parts(first, count)
+        };
 
         let ivars = self.ivars();
         let mut producer = match ivars.producer.lock() {
@@ -181,6 +202,9 @@ impl LoopbackHandler {
             }
             let mut interleaved = vec![0f32; frames * count];
             for (ch, buf) in buffers.iter().enumerate() {
+                // SAFETY: `mData` is non-null (checked above), 16-byte aligned by the flag and
+                // kept alive by `_block`. All planes of one sample buffer carry the
+                // same number of frames, so the count read from plane 0 fits each.
                 let plane = unsafe { std::slice::from_raw_parts(buf.mData.cast::<f32>(), frames) };
                 for (frame, &sample) in plane.iter().enumerate() {
                     interleaved[frame * count + ch] = sample;
@@ -200,6 +224,8 @@ impl LoopbackHandler {
                 return;
             }
             let floats = (buf.mDataByteSize / 4) as usize;
+            // SAFETY: `mData` is non-null, 16-byte aligned by the flag and kept alive by
+            // `_block`; it holds `mDataByteSize` bytes, i.e. `floats` f32 values.
             let data = unsafe { std::slice::from_raw_parts(buf.mData.cast::<f32>(), floats) };
             AudioRecorder::write_input_to_ring(
                 data,
@@ -225,8 +251,12 @@ impl LoopbackBackend for SckLoopbackBackend {
 
     fn open(&self) -> Result<OpenedLoopback, String> {
         // The framework is weak-linked (minimum macOS is 10.15): touching an
-        // SCK class on <13 would panic in the generated class lookup.
-        if objc2::runtime::AnyClass::get(c"SCStream").is_none() {
+        // SCK class where it is missing would panic in the generated class
+        // lookup. macOS 12 has the framework but not its audio capture, and
+        // calling a setter that is not there would abort the app.
+        let captures_audio = objc2::runtime::AnyClass::get(c"SCStreamConfiguration")
+            .is_some_and(|class| class.responds_to(objc2::sel!(setCapturesAudio:)));
+        if !captures_audio {
             return Err("System audio capture requires macOS 13 or newer".to_string());
         }
         // Preflight first so the failure message names the missing
@@ -241,6 +271,8 @@ impl LoopbackBackend for SckLoopbackBackend {
         let block = RcBlock::new(
             move |content: *mut SCShareableContent, error: *mut NSError| {
                 let result = if error.is_null() {
+                    // SAFETY: SCK passes null or an object that stays alive until this
+                    // handler returns; we take our own reference before that.
                     unsafe { Retained::retain_autoreleased(content) }
                         .ok_or_else(|| "ScreenCaptureKit returned no shareable content".to_string())
                 } else {
@@ -249,6 +281,9 @@ impl LoopbackBackend for SckLoopbackBackend {
                 let _ = tx.send(result);
             },
         );
+        // SAFETY: SCK copies the block and runs it on its own queue. The block owns
+        // `tx` and only moves the retained content through it, so the object is
+        // never used by that queue and this thread at the same time.
         unsafe {
             SCShareableContent::getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler(
                 true,
@@ -262,11 +297,14 @@ impl LoopbackBackend for SckLoopbackBackend {
 
         // Filter: every application on the main display, no window
         // exceptions — audio is system-wide for the included processes.
+        // SAFETY: plain getter on the content object retained above.
         let displays = unsafe { content.displays() };
         let display = displays
             .firstObject()
             .ok_or_else(|| "No display found for system audio capture".to_string())?;
         let empty: Retained<NSArray<objc2_screen_capture_kit::SCWindow>> = NSArray::new();
+        // SAFETY: the init consumes the fresh allocation, and every argument is a live
+        // object of the declared type for the duration of the call.
         let filter = unsafe {
             SCContentFilter::initWithDisplay_includingApplications_exceptingWindows(
                 SCContentFilter::alloc(),
@@ -276,7 +314,11 @@ impl LoopbackBackend for SckLoopbackBackend {
             )
         };
 
+        // SAFETY: plain constructor without arguments; the framework is loaded, as the
+        // class lookup at the top of `open` checked.
         let config = unsafe { SCStreamConfiguration::new() };
+        // SAFETY: plain setters on the object created above. The audio ones came
+        // together in macOS 13, which the check at the top of `open` requires.
         unsafe {
             config.setCapturesAudio(true);
             // Meeting transcription must never echo the user's own output
@@ -317,9 +359,13 @@ impl LoopbackBackend for SckLoopbackBackend {
                 failure: Arc::clone(&failure),
             };
             let this = LoopbackHandler::alloc().set_ivars(ivars);
+            // SAFETY: `this` is a fresh allocation with its ivars set, and NSObject's
+            // `init` takes no arguments and cannot fail.
             unsafe { objc2::msg_send![super(this), init] }
         };
         let queue = DispatchQueue::new("ai.transcreve.loopback", DispatchQueueAttr::SERIAL);
+        // SAFETY: the init consumes the fresh allocation; filter, configuration and
+        // delegate are live objects, and `handler` implements SCStreamDelegate.
         let stream = unsafe {
             SCStream::initWithFilter_configuration_delegate(
                 SCStream::alloc(),
@@ -328,6 +374,9 @@ impl LoopbackBackend for SckLoopbackBackend {
                 Some(ProtocolObject::from_ref(&*handler)),
             )
         };
+        // SAFETY: `handler` implements SCStreamOutput and keeps its state behind mutexes,
+        // so SCK may call it on the serial `queue`; `SckLoopbackStream` keeps both
+        // for as long as it keeps the stream.
         unsafe {
             stream.addStreamOutput_type_sampleHandlerQueue_error(
                 ProtocolObject::from_ref(&*handler),
@@ -350,6 +399,8 @@ impl LoopbackBackend for SckLoopbackBackend {
                 Err(describe(error))
             });
         });
+        // SAFETY: SCK copies the block, which owns `tx` and reads the error only inside
+        // the handler, so it may run on any queue and even after a timeout here.
         unsafe { stream.startCaptureWithCompletionHandler(Some(&block)) };
         rx.recv_timeout(COMPLETION_TIMEOUT)
             .map_err(|_| "Timed out starting ScreenCaptureKit capture".to_string())?
@@ -403,6 +454,8 @@ impl LoopbackStream for SckLoopbackStream {
 
 impl Drop for SckLoopbackStream {
     fn drop(&mut self) {
+        // SAFETY: `self` still retains the stream, and the completion handler is
+        // declared nullable.
         unsafe { self.stream.stopCaptureWithCompletionHandler(None) };
     }
 }

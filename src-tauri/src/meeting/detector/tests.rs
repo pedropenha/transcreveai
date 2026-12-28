@@ -663,7 +663,7 @@ fn disabling_any_call_ends_its_live_detection() {
 fn only_real_meeting_ends_carry_meeting_over() {
     // T-069 / FR-008-14: the auto-stop keys on `meeting_over`. A real
     // FR-008-04 end flags it; a lifecycle end (detector reset on
-    // pause/offline, `detect_any_call` toggle-off) must not — pausing
+    // pause, `detect_any_call` toggle-off) must not — pausing
     // detection mid-meeting can never kill a recording.
     let mut d = detector();
     let id = detected_zoom(&mut d);

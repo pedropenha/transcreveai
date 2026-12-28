@@ -15,9 +15,9 @@
 //!   end-of-meeting, `detection_id` dedup (FR-008-02..06) — fed by the monitor
 //!   and emitting [`detector::DetectorOutput`]s that [`run`] translates into
 //!   `detector://meeting` IPC events (contracts.md §5).
-//! - [`monitor`]: the tick loop honouring `meeting_detection_enabled`,
-//!   `meeting_detection_paused_until_ms` and `offline_mode`
-//!   ([`monitor::DetectionGate`]) before any classification runs.
+//! - [`monitor`]: the tick loop honouring `meeting_detection_enabled` and
+//!   `meeting_detection_paused_until_ms` ([`monitor::DetectionGate`]) before
+//!   any classification runs.
 //!
 //! Also here (T-069): FR-008-13 auto-start — [`detector::wants_auto_start`]
 //! decides and `emit_detector_outputs` fires `detector://start-requested`
@@ -146,7 +146,6 @@ fn run<S: MicUsageSource, W: WindowSnapshotSource>(
         let suppressed = DetectionGate {
             enabled: settings.meeting_detection_enabled,
             paused_until_ms: settings.meeting_detection_paused_until_ms,
-            offline_mode: settings.offline_mode,
         }
         .suppressed(crate::tray::now_unix_ms());
         if suppressed && !was_suppressed {

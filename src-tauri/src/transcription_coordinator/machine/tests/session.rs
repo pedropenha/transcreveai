@@ -540,6 +540,19 @@ fn translation_session_stop_from_flowbar_keeps_translation_binding() {
 }
 
 #[test]
+fn voice_note_session_reports_its_mode_and_stops_with_its_own_binding() {
+    let mut state = CoordinatorState::new();
+    let now = Instant::now();
+    state.on_input(toggle_input_for("voice_note", true), now);
+    assert_eq!(state.take_events()[0].mode, "note");
+
+    let active = state.current_session_snapshot().unwrap();
+    let binding = crate::commands::flowbar::flowbar_dictation_binding(Some(&active.binding_id));
+    let effect = state.on_input(toggle_input_for(binding, true), now + ms(500));
+    assert!(matches!(effect, Some(Effect::Stop { binding_id, .. }) if binding_id == "voice_note"));
+}
+
+#[test]
 fn translation_failed_start_and_cancel_leave_capture_stage() {
     let mut state = CoordinatorState::new();
     let now = Instant::now();

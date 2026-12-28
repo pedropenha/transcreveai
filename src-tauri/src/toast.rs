@@ -33,6 +33,9 @@ use std::sync::Mutex;
 use std::sync::MutexGuard;
 use tauri::{AppHandle, Emitter, Listener, Manager};
 
+mod suppression;
+use suppression::{meeting_toast_suppressed, platform_notification_source};
+
 /// `detector://meeting` payload emitted by the T-061 detector.
 pub const DETECTOR_MEETING_EVENT: &str = "detector://meeting";
 /// Generic toast request from other lanes (contracts.md §5).
@@ -188,78 +191,6 @@ fn emit_state(app: &AppHandle, state: &ToastState) {
     if let Err(e) = app.emit(TOAST_STATE_EVENT, payload) {
         log::warn!("toast://state emit failed: {e}");
     }
-}
-
-// ---------------------------------------------------------------------------
-// FR-008-12 suppression (DND / fullscreen / presentation mode)
-// ---------------------------------------------------------------------------
-
-/// `QUERY_USER_NOTIFICATION_STATE` values that suppress the toast window
-/// (FR-008-12): Busy, D3D full-screen, presentation mode. `QUNS_QUIET_TIME`
-/// and friends do NOT suppress — the spec lists these three only.
-pub(crate) const QUNS_BUSY: i32 = 2;
-pub(crate) const QUNS_RUNNING_D3D_FULL_SCREEN: i32 = 3;
-pub(crate) const QUNS_PRESENTATION_MODE: i32 = 4;
-
-/// Source for the OS "do not disturb / fullscreen" signal, behind a trait so
-/// tests can drive the decision table without touching Win32.
-pub trait NotificationStateSource: Send + Sync {
-    /// Raw `QUERY_USER_NOTIFICATION_STATE`; `None` on platforms that cannot
-    /// report one (never suppresses).
-    fn raw_state(&self) -> Option<i32>;
-}
-
-/// Maps a raw notification-state query result to "suppress the toast window".
-pub(crate) fn suppresses_toasts(raw: Option<i32>) -> bool {
-    matches!(
-        raw,
-        Some(QUNS_BUSY) | Some(QUNS_RUNNING_D3D_FULL_SCREEN) | Some(QUNS_PRESENTATION_MODE)
-    )
-}
-
-/// Production source: `SHQueryUserNotificationState` on Windows, no signal
-/// elsewhere (macOS Focus modes are a later task; v1 detection is Windows).
-#[cfg(target_os = "windows")]
-struct WindowsNotificationState;
-
-#[cfg(target_os = "windows")]
-impl NotificationStateSource for WindowsNotificationState {
-    fn raw_state(&self) -> Option<i32> {
-        use windows::Win32::UI::Shell::SHQueryUserNotificationState;
-        // SAFETY: the windows crate wraps this parameterless shell query; the
-        // FFI surface is only the global notification-state read, with no
-        // buffers or lifetimes involved.
-        unsafe { SHQueryUserNotificationState() }
-            .ok()
-            .map(|state| state.0)
-    }
-}
-
-#[cfg(not(target_os = "windows"))]
-struct NoNotificationState;
-
-#[cfg(not(target_os = "windows"))]
-impl NotificationStateSource for NoNotificationState {
-    fn raw_state(&self) -> Option<i32> {
-        None
-    }
-}
-
-fn platform_notification_source() -> impl NotificationStateSource {
-    #[cfg(target_os = "windows")]
-    {
-        WindowsNotificationState
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        NoNotificationState
-    }
-}
-
-/// Whether a meeting toast must be withheld right now (detection still runs —
-/// the amber dot still lands on the Flow Bar).
-pub(crate) fn meeting_toast_suppressed(source: &dyn NotificationStateSource) -> bool {
-    suppresses_toasts(source.raw_state())
 }
 
 // ---------------------------------------------------------------------------
@@ -516,7 +447,7 @@ fn present_detection(app: &AppHandle, detection: ToastDetection) {
 
 /// Present a generic `toast://show` notice. Warnings are user-facing errors
 /// (mic fallback etc.) and intentionally bypass FR-008-12 suppression.
-fn present_notice(app: &AppHandle, notice: ToastNotice) {
+pub(crate) fn present_notice(app: &AppHandle, notice: ToastNotice) {
     {
         let Some(mut state) = lock_state(app) else {
             return;
@@ -527,6 +458,28 @@ fn present_notice(app: &AppHandle, notice: ToastNotice) {
         emit_state(app, &state);
     }
     show_toast_window(app);
+}
+
+/// A confirmation never takes the place of something that still needs an
+/// answer: a detected meeting, or a notice with a button.
+pub(crate) fn confirmation_fits(state: &ToastState, kind: &str) -> bool {
+    let is_answer_pending = state
+        .notice
+        .as_ref()
+        .is_some_and(|notice| notice.kind != kind && notice.action.is_some());
+    state.detection.is_none() && !is_answer_pending
+}
+
+/// Present a passive "it worked" notice (FR-007-04). Unlike a warning it
+/// honors FR-008-12, so nothing pops up over a presentation; the Flow Bar's
+/// check mark still confirms.
+pub(crate) fn present_confirmation(app: &AppHandle, notice: ToastNotice) {
+    let fits = lock_state(app).is_some_and(|state| confirmation_fits(&state, &notice.kind));
+    if !fits || meeting_toast_suppressed(&platform_notification_source()) {
+        log::debug!("toast: confirmation '{}' withheld", notice.kind);
+        return;
+    }
+    present_notice(app, notice);
 }
 
 fn handle_detector_event(app: &AppHandle, payload: &str) {

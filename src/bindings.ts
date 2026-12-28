@@ -569,9 +569,9 @@ async changeMuteWhileRecordingSetting(enabled: boolean) : Promise<Result<null, C
     else return { status: "error", error: e  as any };
 }
 },
-async changeAppendTrailingSpaceSetting(enabled: boolean) : Promise<Result<null, CommandError>> {
+async changeInsertionSpacingSetting(spacing: InsertionSpacing) : Promise<Result<null, CommandError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("change_append_trailing_space_setting", { enabled }) };
+    return { status: "ok", data: await TAURI_INVOKE("change_insertion_spacing_setting", { spacing }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2011,6 +2011,120 @@ async meetingRuleDelete(id: string) : Promise<Result<null, CommandError>> {
     else return { status: "error", error: e  as any };
 }
 },
+async meetingSettingsUpdate(patch: MeetingSettingsPatch) : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("meeting_settings_update", { patch }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Notes by creation date, newest first; `query` filters by title and text.
+ */
+async notesList(query: string) : Promise<Result<NoteSummary[], CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("notes_list", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async noteGet(id: string) : Promise<Result<NoteDetail, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_get", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * First text of a typed note.
+ */
+async noteCreate(body: string) : Promise<Result<NoteSummary, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_create", { body }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Autosave (FR-007-07).
+ */
+async noteSave(id: string, body: string) : Promise<Result<NoteSummary, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_save", { id, body }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async noteSetPinned(id: string, pinned: boolean) : Promise<Result<NoteSummary, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_set_pinned", { id, pinned }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes the note and returns it, so the page can offer "undo".
+ */
+async noteDelete(id: string) : Promise<Result<NoteDetail, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_delete", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * "Undo" of a deletion: same text, dates and pin (AC-007-06).
+ */
+async noteRestore(note: NoteDetail) : Promise<Result<NoteSummary, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_restore", { note }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The page's microphone button (FR-007-12): same edge as the "voice note"
+ * shortcut, so the first click starts and the second one saves.
+ */
+async noteToggleDictation() : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_toggle_dictation") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * State of the page's microphone when the page opens in the middle of a voice
+ * note; later changes arrive as `session://state`.
+ */
+async noteDictationStatus() : Promise<Result<NoteDictationStatus, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_dictation_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * "Tentar de novo" in the notice of a voice note that was not saved.
+ */
+async noteRetryUnsaved() : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_retry_unsaved") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async toastSetCollapsed(collapsed: boolean) : Promise<Result<null, CommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("toast_set_collapsed", { collapsed }) };
@@ -2203,6 +2317,38 @@ async mcpConfig(clientId: string) : Promise<Result<McpConfiguration, CommandErro
     else return { status: "error", error: e  as any };
 }
 },
+async changeOfflineModeSetting(enabled: boolean) : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_offline_mode_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Erase everything the app keeps (FR-011-13) and restart: the keys and the
+ * connections go now, the files when the app starts again.
+ */
+async dataEraseRequest(includeModels: boolean) : Promise<Result<null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("data_erase_request", { includeModels }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * How the erasure asked before this start ended; `null` when there was none
+ * or it was already shown.
+ */
+async dataEraseTakeOutcome() : Promise<Result<DataErasure | null, CommandError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("data_erase_take_outcome") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Stub implementation for non-macOS platforms
  * Always returns false since laptop detection is macOS-specific
@@ -2321,7 +2467,7 @@ assistant_provider_id?: string | null;
  * the settings patch API; `None` keeps every purpose on the configured
  * model.
  */
-llm_escalation_model?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number; 
+llm_escalation_model?: string | null; mute_while_recording?: boolean; insertion_spacing?: InsertionSpacing; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; paste_delay_after_ms?: number; 
 /**
  * Receipt-sequenced paste: restore the clipboard only after the target
  * app actually reads the transcript, instead of after a fixed delay —
@@ -2602,7 +2748,7 @@ export type AssistantProviderHint =
  */
 "no_provider" | 
 /**
- * `settings.offline_mode` — no provider call is allowed.
+ * `settings.offline_mode` — only a provider on this computer is allowed.
  */
 "offline" | 
 /**
@@ -2832,6 +2978,18 @@ export type ConnectorScope = { notion_page_ids: string[]; azure_project_ids: str
 export type ConnectorStatus = "disconnected" | "authorizing" | "ready" | "reconnect_required" | "temporary_failure"
 export type CustomSounds = { start: boolean; stop: boolean }
 /**
+ * How the erasure asked before this start ended.
+ */
+export type DataErasure = "done" | 
+/**
+ * Files that were in use: asking again erases them.
+ */
+"incomplete" | 
+/**
+ * The files are gone, but the key vault of the system did not answer.
+ */
+"keys_left"
+/**
  * Effective local model id per usage slot after inheritance is applied
  * (FR-003-03): the `local_model:` ids in the `*_provider_id` settings decoded
  * back to model ids, with meeting falling back to the dictation pick.
@@ -2952,6 +3110,12 @@ export type ImportedModel = { model: ModelInfo; sha256: string }
  */
 export type InsertionMethod = "auto" | "paste" | "paste_shift_insert" | "type" | "clipboard_only"
 /**
+ * Space around the inserted text (FR-014-01). `Smart` opens the text with a
+ * space only when it continues the previous dictation; `AlwaysTrailing` ends
+ * every text with one (the former `append_trailing_space`).
+ */
+export type InsertionSpacing = "smart" | "always_trailing" | "none"
+/**
  * One AI suggestion card. Proposal material only — it can never carry an
  * approval or become a remote write without going through prepare/execute.
  */
@@ -2985,9 +3149,14 @@ export type LlmSummaryStatus = { enabled: boolean; provider_id: string | null; p
  */
 key_hint: string | null; missing_api_key: boolean; missing_model: boolean; 
 /**
- * Offline mode is on — summaries need the network (FR-011-07).
+ * Offline mode is on and the provider needs the network (FR-011-08).
  */
-offline: boolean }
+offline: boolean; 
+/**
+ * Providers that stand in when the sign-in of the active one expires.
+ * The user must be told about them too (FR-011-11).
+ */
+fallback_provider_ids: string[] }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 export type McpConfiguration = { command: string; args: string[]; transport: string }
 export type McpGrant = { client_id: string; label: string; connection_ids: string[]; expires_at: number; revoked: boolean }
@@ -3193,6 +3362,10 @@ is_final: boolean;
  */
 excluded: boolean }
 /**
+ * The preferences to change; an absent one stays as it is.
+ */
+export type MeetingSettingsPatch = { meeting_detection_enabled?: boolean | null; detect_any_call_enabled?: boolean | null; meeting_auto_start?: boolean | null; meeting_auto_stop?: boolean | null; meeting_toast_position?: ToastPosition | null; meeting_toast_sound?: boolean | null; meeting_max_minutes?: number | null; meeting_silence_checkin_enabled?: boolean | null; meeting_live_transcript_enabled?: boolean | null; meeting_consent_reminder?: boolean | null }
+/**
  * `meeting://state` payload (contracts.md §5).
  */
 export type MeetingStateEvent = { meeting_id: string; 
@@ -3260,6 +3433,40 @@ export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "
  * `ShiftEnter` sends `Shift+Enter` for chat boxes where Enter submits.
  */
 export type NewlineMode = "raw" | "shift_enter"
+/**
+ * A note as the editor opens it. Deleting one returns it too, so "undo" can
+ * bring back its text, dates and pin (AC-007-06).
+ */
+export type NoteDetail = { id: string; body: string; 
+/**
+ * 'scratchpad' (typed) | 'voice'
+ */
+source: string; pinned: boolean; 
+/**
+ * Unix epoch seconds.
+ */
+created_at: number; updated_at: number }
+/**
+ * What the page's microphone shows.
+ */
+export type NoteDictationStatus = "idle" | "recording" | "processing"
+/**
+ * A row of the notes list (FR-007-13).
+ */
+export type NoteSummary = { id: string; 
+/**
+ * First line with text (FR-007-05); empty for a blank note.
+ */
+title: string; 
+/**
+ * Start of the text after the title or, in a search, the excerpt around
+ * the match.
+ */
+preview: string; pinned: boolean; 
+/**
+ * Unix epoch seconds.
+ */
+created_at: number; updated_at: number }
 /**
  * Journal row (FR-013-12): metadata + lifecycle only; the reviewed payload
  * lives in `payload_json` so reconcile is possible, never in logs.

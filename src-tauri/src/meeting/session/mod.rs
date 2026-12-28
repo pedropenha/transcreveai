@@ -17,8 +17,8 @@ mod worker;
 
 pub use machine::{
     clamp_meeting_max_minutes, MeetingPolicy, MeetingStateEvent, SessionMachine,
-    DETECTOR_START_REQUESTED_EVENT, MEETING_PROCESS_REQUESTED_EVENT, MEETING_STATE_EVENT,
-    TOAST_SHOW_EVENT,
+    DETECTOR_START_REQUESTED_EVENT, MEETING_LIMIT_OPTIONS_MIN, MEETING_PROCESS_REQUESTED_EVENT,
+    MEETING_STATE_EVENT, TOAST_SHOW_EVENT,
 };
 pub(crate) use machine::{Effect, StopReason, ToastKind};
 

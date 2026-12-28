@@ -317,17 +317,55 @@ pub(super) fn filter_spans(spans: &[PhantomSpan], samples: &[f32], sample_rate: 
             );
             continue;
         }
-        // O motor nem sempre abre o segmento com espaço: sem o separador, a
-        // última palavra de um gruda na primeira do seguinte ("baixarPerfeito").
-        let glued = !kept.is_empty()
-            && !kept.ends_with(char::is_whitespace)
-            && !span.text.starts_with(char::is_whitespace);
-        if glued {
-            kept.push(' ');
-        }
-        kept.push_str(&span.text);
+        push_segment(&mut kept, &span.text);
     }
     kept
+}
+
+/// Acrescenta um segmento do motor ao texto. O motor nem sempre abre o segmento
+/// com espaço: sem o separador, a última palavra de um gruda na primeira do
+/// seguinte ("baixarPerfeito"). Pontuação de fechamento e escritas sem espaço
+/// entre palavras ("你好" + "世界") continuam juntas.
+fn push_segment(text: &mut String, segment: &str) {
+    let needs_space = match (text.chars().last(), segment.chars().next()) {
+        (Some(before), Some(after)) => {
+            !before.is_whitespace()
+                && !after.is_whitespace()
+                && !matches!(after, ',' | '.' | ';' | ':' | '!' | '?' | '…' | ')')
+                && !(is_cjk(before) && is_cjk(after))
+        }
+        _ => false,
+    };
+    if needs_space {
+        text.push(' ');
+    }
+    text.push_str(segment);
+}
+
+/// Primeiro caractere dos blocos CJK.
+const FIRST_CJK_CHAR: u32 = 0x2E80;
+
+fn is_cjk(c: char) -> bool {
+    c as u32 >= FIRST_CJK_CHAR
+}
+
+/// FR-014-12: o texto final do streaming com os segmentos separados, como no
+/// caminho em lote. `full` continua valendo quando os segmentos não contam a
+/// mesma história (ausentes, parciais ou reescritos pelo motor).
+pub(super) fn separate_segments<'a>(
+    full: String,
+    segments: impl IntoIterator<Item = &'a str>,
+) -> String {
+    let mut joined = String::with_capacity(full.len());
+    for segment in segments {
+        push_segment(&mut joined, segment);
+    }
+    let visible = |text: &str| -> String { text.split_whitespace().collect() };
+    if visible(&joined) == visible(&full) {
+        joined
+    } else {
+        full
+    }
 }
 
 #[cfg(test)]
@@ -346,6 +384,20 @@ mod tests {
             filter_spans(&spans, &speech, 16_000),
             "para você poder abrir Combinado. Tá bom."
         );
+    }
+
+    #[test]
+    fn segments_join_without_spaces_where_none_belong() {
+        for (segments, expected) in [
+            (["oi", "."], "oi."),
+            (["você vem", "? Sim"], "você vem? Sim"),
+            (["你好", "世界"], "你好世界"),
+            (["ok", "世界"], "ok 世界"),
+            (["", "oi"], "oi"),
+        ] {
+            let full = segments.concat();
+            assert_eq!(separate_segments(full, segments), expected);
+        }
     }
 
     const SILENT: Option<f32> = Some(0.0);
@@ -510,6 +562,20 @@ mod tests {
         // Janela fora do buffer é "energia desconhecida".
         assert_eq!(window_rms(&samples, 16_000, 9_000, 12_000), None);
         assert_eq!(window_rms(&[], 16_000, 0, 1_000), None);
+    }
+
+    #[test]
+    fn streaming_segments_are_separated_like_the_batch_path() {
+        let separate =
+            |full: &str, segments: &[&str]| separate_segments(full.to_string(), segments.to_vec());
+        assert_eq!(
+            separate("vou baixarPerfeito", &["vou baixar", "Perfeito"]),
+            "vou baixar Perfeito"
+        );
+        assert_eq!(separate("um dois", &["um", " dois"]), "um dois");
+        // Segmentos ausentes ou diferentes: vale o texto do motor.
+        assert_eq!(separate("um dois", &[]), "um dois");
+        assert_eq!(separate("um dois três", &["um", "dois"]), "um dois três");
     }
 
     #[test]

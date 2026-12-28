@@ -10,6 +10,8 @@ export interface DropdownOption {
 
 interface DropdownProps {
   options: DropdownOption[];
+  /** What is being chosen, read before the choice by screen readers. */
+  label?: string;
   className?: string;
   menuClassName?: string;
   selectedValue: string | null;
@@ -21,6 +23,7 @@ interface DropdownProps {
 
 export const Dropdown: React.FC<DropdownProps> = ({
   options,
+  label,
   selectedValue,
   onSelect,
   className = "",
@@ -61,8 +64,21 @@ export const Dropdown: React.FC<DropdownProps> = ({
     setIsOpen(!isOpen);
   };
 
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== "Escape" || !isOpen) return;
+    // Only the list closes, not the dialog around it.
+    event.stopPropagation();
+    setIsOpen(false);
+  };
+
+  const shownValue = selectedOption?.label || placeholder;
+
   return (
-    <div className={`relative ${className}`} ref={dropdownRef}>
+    <div
+      className={`relative ${className}`}
+      ref={dropdownRef}
+      onKeyDown={handleKeyDown}
+    >
       <button
         type="button"
         className={`px-2 py-[5px] text-sm font-semibold bg-mid-gray/10 border border-mid-gray/80 rounded-md min-w-[200px] w-full text-start grid grid-cols-[1fr_auto] gap-2 items-center transition-all duration-150 ${
@@ -72,8 +88,10 @@ export const Dropdown: React.FC<DropdownProps> = ({
         }`}
         onClick={handleToggle}
         disabled={disabled}
+        aria-label={label === undefined ? undefined : `${label}: ${shownValue}`}
+        aria-expanded={isOpen}
       >
-        <span className="truncate">{selectedOption?.label || placeholder}</span>
+        <span className="truncate">{shownValue}</span>
         <svg
           className={`w-4 h-4 transition-transform duration-200 ${isOpen ? "transform rotate-180" : ""}`}
           fill="none"

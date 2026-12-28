@@ -270,6 +270,10 @@
             "name": "Translate dictation hotkey",
             "description": "Translate only this recording into English using a compatible local model."
           },
+          "voice_note": {
+            "name": "Voice note",
+            "description": "Speak an idea and it becomes a note in the app, without typing anything in the window in use."
+          },
           "meeting_toggle": {
             "name": "Meeting Hotkey",
             "description": "Starts or stops meeting capture (Notetaker) from anywhere."
@@ -343,11 +347,6 @@
         "title": "Import Model",
         "filterName": "Model file",
         "success": "{{modelName}} imported successfully.\nSHA-256: {{sha256}}"
-      },
-      "where": {
-        "label": "Where to transcribe",
-        "local": "On this computer",
-        "api": "API with your own key"
       },
       "inUse": "In use",
       "catalog": "Models",
@@ -501,6 +500,15 @@
           "copyToClipboard": "Copy to Clipboard"
         }
       },
+      "insertionSpacing": {
+        "title": "Space Between Dictations",
+        "description": "Automatic: adds a space when you dictate again right after the previous text, in the same window. Always at the end: ends every text with a space.",
+        "options": {
+          "smart": "Automatic",
+          "alwaysTrailing": "Always at the end",
+          "none": "Never"
+        }
+      },
       "autoSubmit": {
         "title": "Auto Submit",
         "description": "Automatically send the selected key combination after text insertion. Cmd+Enter applies on macOS, while Windows/Linux use Super+Enter.",
@@ -647,7 +655,8 @@
         "baseUrl": {
           "title": "Base URL",
           "description": "API base URL for the selected provider. Only the custom provider can be edited.",
-          "placeholder": "https://api.openai.com/v1"
+          "placeholder": "https://api.openai.com/v1",
+          "insecure": "Use an https:// address. http:// is only accepted for a server on this computer."
         },
         "apiKey": {
           "title": "API Key",
@@ -888,10 +897,6 @@
         "label": "Mute While Recording",
         "description": "Mute system audio during recording"
       },
-      "appendTrailingSpace": {
-        "label": "Append Trailing Space",
-        "description": "Add a space after pasted transcription"
-      },
       "keyboardImplementation": {
         "title": "Keyboard Implementation",
         "description": "Choose the keyboard shortcut backend.",
@@ -1016,6 +1021,158 @@
       },
       "saveFailed": "Could not save the translation model. Try again.",
       "downloadFailed": "Could not download or cancel the model. Try again in Models."
+    },
+    "meetingSettings": {
+      "groups": {
+        "detection": "Detection",
+        "recording": "Recording"
+      },
+      "meeting_detection_enabled": {
+        "title": "Detect meetings",
+        "description": "Lets you know when a meeting starts in Zoom, Teams, Google Meet, Webex or the apps you add. No audio is listened to for this."
+      },
+      "detect_any_call_enabled": {
+        "title": "Detect any call",
+        "description": "Also lets you know when another app uses the microphone for more than 10 seconds."
+      },
+      "meeting_auto_start": {
+        "title": "Record without asking",
+        "description": "Starts recording as soon as a meeting is detected. Let the participants know."
+      },
+      "meeting_auto_stop": {
+        "title": "Stop when the meeting ends",
+        "description": "Shows a notice and ends the recording 15 seconds after the meeting is over."
+      },
+      "meeting_toast_position": {
+        "title": "Notice position",
+        "description": "Where the meeting notice shows up on the screen.",
+        "options": {
+          "above_flowbar": "Above the Flow Bar",
+          "bottom_right": "Bottom right corner"
+        }
+      },
+      "meeting_toast_sound": {
+        "title": "Notice sound",
+        "description": "Plays a sound when the meeting notice shows up."
+      },
+      "meeting_max_minutes": {
+        "title": "Maximum length",
+        "description": "The recording stops by itself at this limit. The app warns 5 minutes before and lets you extend it.",
+        "minutes": "{{value}} minutes",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours"
+      },
+      "meeting_silence_checkin_enabled": {
+        "title": "Ask after a long silence",
+        "description": "After 10 minutes with nobody speaking, asks whether the meeting is still on. With no answer in 2 minutes, it ends."
+      },
+      "meeting_live_transcript_enabled": {
+        "title": "Transcribe during the meeting",
+        "description": "Shows the text while people speak. When off, the transcription is made at the end."
+      },
+      "meeting_consent_reminder": {
+        "title": "Remind me to tell the participants",
+        "description": "On every recording, shows a reminder with a text ready to paste in the meeting chat."
+      },
+      "rules": {
+        "title": "Rules by app",
+        "description": "What to do when each app starts a meeting.",
+        "actions": {
+          "ask": "Ask",
+          "auto_start": "Record without asking",
+          "ignore": "Never ask"
+        },
+        "mixed": "Varies by program",
+        "titleHas": "title with “{{text}}”",
+        "remove": "Remove the rule for {{app}}",
+        "loadError": "The rules could not be loaded.",
+        "saveError": "The rule could not be changed. Try again.",
+        "browserNeedsTitle": "For a browser, also fill in the title of the meeting window.",
+        "askAlsoRecords": "“Record without asking” is on: apps set to “Ask” also record by themselves. To keep one from being recorded, choose “Never ask”.",
+        "actionOf": "What to do with {{app}}",
+        "alreadyThere": "There is already a rule for {{app}}. Change its choice in the list above.",
+        "form": {
+          "heading": "Add an app",
+          "program": "Program",
+          "name": "Name in the notice",
+          "namePlaceholder": "Same as the program",
+          "windowTitle": "Window title contains",
+          "windowTitlePlaceholder": "Only for sites in a browser",
+          "action": "What to do",
+          "add": "Add",
+          "programHintWindows": "If you don't know the name, look in Task Manager, under Details, with the app open.",
+          "programHint": "Write it as the app shows up in the applications folder.",
+          "programFound": "The app will look for {{file}}."
+        }
+      }
+    },
+    "saveFailed": "The change could not be saved. Try again.",
+    "privacy": {
+      "offline": {
+        "title": "Offline mode",
+        "description": "The app uses no AI on the internet and no connected service, and does not look for new versions. Dictation and meetings keep working."
+      },
+      "sent": {
+        "title": "What is sent",
+        "description": "According to your settings right now.",
+        "destination": {
+          "never": "Never leaves this computer",
+          "nothing": "Nothing of yours is sent",
+          "off": "Off: nothing is sent",
+          "blocked": "Blocked by offline mode",
+          "local": "Stays on this computer",
+          "sent": "Sent to {{to}}",
+          "sentOrStandIn": "Sent to {{to}}. If the sign-in expires, to {{standIns}}",
+          "checking": "Checking…",
+          "unknown": "Could not be checked"
+        },
+        "items": {
+          "audio": {
+            "title": "Audio of dictations and meetings",
+            "description": "The transcription is made here, on your computer."
+          },
+          "dictation": {
+            "title": "Dictated text, to improve it with AI",
+            "description": "Only when you use the shortcut to dictate with AI."
+          },
+          "summary": {
+            "title": "Meeting transcript and notes, for the summary",
+            "description": "The meeting title as well."
+          },
+          "assistant": {
+            "title": "Questions to the assistant",
+            "description": "Excerpts of your recent dictations and meetings go along."
+          },
+          "connections": {
+            "title": "Items for connected services",
+            "description": "Only what you send to them."
+          },
+          "downloads": {
+            "title": "Voice models and new versions",
+            "description": "The app only downloads the files. Nothing of yours goes along."
+          }
+        }
+      },
+      "erase": {
+        "group": "Your data",
+        "title": "Erase all data",
+        "description": "Leaves the app as it was on the first day.",
+        "open": "Erase everything",
+        "what": "Dictations, meetings, notes, audio, the dictionary, settings, keys and connections will be erased. This can't be undone.",
+        "outside": "What you already exported or sent to other services is not erased.",
+        "includeModels": "Also erase the app's voice models. They will have to be downloaded again, and another program that uses the same files loses them too.",
+        "word": "ERASE",
+        "typeWord": "Type {{word}} to confirm",
+        "confirm": "Erase and restart",
+        "erasing": "Erasing…",
+        "done": "All the data was erased.",
+        "incomplete": "Almost everything was erased, but some files were in use. Use “Erase all data” once more.",
+        "keysLeft": "Your data was erased, but the system's password vault did not answer. If you used AI keys or connected services, revoke that access on each service's site.",
+        "errors": {
+          "busy": "Finish the dictation or meeting in progress and try again.",
+          "other": "The data could not be erased. Nothing was erased. Try again."
+        }
+      }
     }
   },
   "footer": {
@@ -1115,6 +1272,7 @@
     "loading": "Loading...",
     "delete": "Delete",
     "close": "Close",
+    "cancel": "Cancel",
     "open": "Open",
     "copy": "Copy",
     "clear": "Clear",
@@ -1186,7 +1344,9 @@
     "openMeetingTranscript": "Open meeting transcript",
     "translationListening": "Listening for English translation",
     "translating": "Translating into English",
-    "translationMode": "English translation"
+    "translationMode": "English translation",
+    "noteListening": "Listening to the note",
+    "noteMode": "Voice note"
   },
   "assistant": {
     "title": "Assistant",
@@ -1275,7 +1435,54 @@
     "reconnectClaude": "Reconnect",
     "retryProcessing": "Try again",
     "openSettings": "Open settings",
-    "copyNotice": "Copy notice"
+    "copyNotice": "Copy notice",
+    "openNotes": "Open notes",
+    "noteSaved": "Note saved",
+    "noteSaveFailed": "The note was not saved",
+    "noteSaveFailedHint": "What you said is kept. Try again, or open Notes later: it is saved by itself.",
+    "retryNoteSave": "Try again"
+  },
+  "notes": {
+    "new": "New note",
+    "record": "Voice note",
+    "stop": "Stop and save",
+    "saving": "Saving the note…",
+    "busy": "A dictation is already in progress. Finish it before recording the note.",
+    "recordError": "Recording could not start",
+    "search": "Search notes",
+    "empty": "No notes yet",
+    "noResults": "No notes found",
+    "loadError": "The notes could not be loaded",
+    "openError": "The note could not be opened",
+    "retry": "Try again",
+    "group": {
+      "pinned": "Pinned",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last7": "Previous 7 days",
+      "last30": "Previous 30 days"
+    },
+    "untitled": "Note without text",
+    "openNote": "Open note",
+    "back": "Back to the list",
+    "pin": "Pin note",
+    "unpin": "Unpin note",
+    "copy": "Copy text",
+    "copied": "Text copied",
+    "copyError": "The text could not be copied",
+    "delete": "Delete note",
+    "deleted": "Note deleted",
+    "undo": "Undo",
+    "deleteError": "The note could not be deleted",
+    "restoreError": "The note could not be brought back",
+    "saveError": "The note is not saved yet. The app keeps trying; copy the text if you need it.",
+    "editedAt": "Edited on {{date}}",
+    "text": "Note text",
+    "placeholder": "Write or dictate",
+    "welcomeTitle": "Say it, and the idea stays here",
+    "welcomeBody": "In any window, press {{shortcut}}, speak and press it again. The note shows up here with the day it was made.",
+    "welcomeNoShortcut": "Use the Voice note button to record. The note shows up here with the day it was made.",
+    "write": "Write a note"
   },
   "dictionary": {
     "saveError": "Could not save vocabulary. Your changes were kept for retry.",
@@ -1350,7 +1557,8 @@
       "assistant": "Assistant",
       "summary": "Meeting summary (LLM)",
       "diagnostics": "Diagnostics and data",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "connection": "Connection"
     },
     "assistant": {
       "provider": {
@@ -1391,6 +1599,10 @@
         "title": "Microphone & sounds",
         "description": "Input device, level and the sounds that confirm start and stop."
       },
+      "meetings": {
+        "title": "Meetings",
+        "description": "When the app notices a meeting, what it does and how it records."
+      },
       "models": {
         "title": "Models",
         "description": "Choose where your voice becomes text. Local models work offline and nothing leaves your computer.",
@@ -1399,10 +1611,6 @@
       "languages": {
         "title": "Languages",
         "description": "The language you dictate in and what the active model supports."
-      },
-      "api": {
-        "title": "API with your own key",
-        "description": "Transcribe in the cloud with a key of your own (coming in v1.1)."
       },
       "summaries": {
         "title": "Meeting summaries",
@@ -1422,21 +1630,12 @@
       },
       "privacy": {
         "title": "Privacy",
-        "description": "What stays on this computer and for how long."
+        "description": "What leaves this computer, what is kept on it and how to erase it."
       },
       "advanced": {
         "title": "Advanced",
         "description": "Text insertion, performance and diagnostics."
       }
-    },
-    "api": {
-      "cardTitle": "Transcribe in the cloud",
-      "cardBody": "Used only when you choose API above. The key will live in the OS keychain, never in a file.",
-      "provider": "Provider",
-      "model": "Model",
-      "key": "API key",
-      "vault": "Stored in the OS keychain once this ships.",
-      "summaryNote": "Meeting summaries use their own key, under Intelligence → Meeting summaries."
     },
     "languages": {
       "supportedBy": "Languages supported by {{model}}"

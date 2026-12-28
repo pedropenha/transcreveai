@@ -119,13 +119,17 @@ pub struct LlmSummaryStatus {
     pub key_hint: Option<String>,
     pub missing_api_key: bool,
     pub missing_model: bool,
-    /// Offline mode is on — summaries need the network (FR-011-07).
+    /// Offline mode is on and the provider needs the network (FR-011-08).
     pub offline: bool,
+    /// Providers that stand in when the sign-in of the active one expires.
+    /// The user must be told about them too (FR-011-11).
+    pub fallback_provider_ids: Vec<String>,
 }
 
 /// Pure status computation — split out for tests; the command reads settings
 /// and the vault and feeds both in. `pub(crate)` for the meeting
-/// post-processor, which reuses it as the FR-009-21 pre-flight gate.
+/// post-processor, which reuses it as the FR-009-21 pre-flight gate. The
+/// fallbacks need the keys of the other providers: only the command has them.
 pub(crate) fn summary_status(settings: &AppSettings, api_key: Option<&str>) -> LlmSummaryStatus {
     let provider = settings.active_post_process_provider();
     let model = provider
@@ -150,7 +154,9 @@ pub(crate) fn summary_status(settings: &AppSettings, api_key: Option<&str>) -> L
                     .unwrap_or(false)
         });
     let missing_model = model.is_none() && cli_agent_usable.is_none();
-    let offline = settings.offline_mode;
+    let offline = provider.map_or(settings.offline_mode, |p| {
+        router::is_blocked_offline(settings, p)
+    });
     LlmSummaryStatus {
         enabled: provider.is_some()
             && !missing_api_key
@@ -164,6 +170,7 @@ pub(crate) fn summary_status(settings: &AppSettings, api_key: Option<&str>) -> L
         missing_api_key,
         missing_model,
         offline,
+        fallback_provider_ids: Vec::new(),
     }
 }
 
@@ -178,7 +185,12 @@ pub async fn llm_summary_status(app: AppHandle) -> CommandResult<LlmSummaryStatu
     // `provider_api_key` so a stranded plaintext copy still counts (T-016).
     let provider_id = settings.post_process_provider_id.clone();
     let api_key = secrets::provider_api_key(&app, &provider_id);
-    Ok(summary_status(&settings, api_key.as_deref()))
+    Ok(LlmSummaryStatus {
+        fallback_provider_ids: router::fallback_provider_ids(&settings, |id| {
+            secrets::provider_api_key(&app, id)
+        }),
+        ..summary_status(&settings, api_key.as_deref())
+    })
 }
 
 /// Test the configured provider and selected model with a small synthetic
@@ -202,7 +214,7 @@ pub async fn test_llm_connection(
             )
         })?;
 
-    if settings.offline_mode {
+    if router::is_blocked_offline(&settings, &provider) {
         return Ok(LlmConnectionReport::failure(
             &provider_id,
             &LlmError::Offline,

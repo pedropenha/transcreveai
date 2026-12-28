@@ -29,7 +29,7 @@ pub(crate) fn provider_status(
     let Some(provider) = provider else {
         return (false, Some(AssistantProviderHint::NoProvider));
     };
-    if settings.offline_mode {
+    if router::is_blocked_offline(settings, provider) {
         return (false, Some(AssistantProviderHint::Offline));
     }
     if cli_agent::is_cli_agent(&provider.id) {

@@ -4,7 +4,7 @@ import { commands } from "@/bindings";
 import type { CommandError, Result } from "@/bindings";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BellRing, TriangleAlert } from "lucide-react";
+import { BellRing, StickyNote, TriangleAlert } from "lucide-react";
 import MeetingCard from "./MeetingCard";
 import { CountdownDismiss } from "./CountdownDismiss";
 import "./ToastOverlay.css";
@@ -548,17 +548,38 @@ const ToastOverlay: React.FC = () => {
   // ---- Render ---------------------------------------------------------------
 
   const translatedError = state.notice?.kind === "translated_dictation_error";
-  const noticeMessage = translatedError
-    ? t(
-        `settings.translatedDictation.errors.${TRANSLATION_ERROR_CODES.has(state.notice?.message ?? "") ? state.notice?.message : "translation_failed"}`,
-      )
-    : state.notice?.message;
+  const noticeText = ((): { title?: string; body?: string } => {
+    const message = state.notice?.message;
+    switch (state.notice?.kind) {
+      case "translated_dictation_error":
+        return {
+          title: t("settings.translatedDictation.errorTitle"),
+          body: t(
+            `settings.translatedDictation.errors.${TRANSLATION_ERROR_CODES.has(message ?? "") ? message : "translation_failed"}`,
+          ),
+        };
+      case "note_saved":
+        return { title: t("toast.noteSaved"), body: message };
+      case "note_save_failed":
+        return {
+          title: t("toast.noteSaveFailed"),
+          body: t("toast.noteSaveFailedHint"),
+        };
+      default:
+        return { body: message };
+    }
+  })();
 
   const renderNotice = () => {
     const noticeAction = translatedError
       ? null
       : noticeActionFor(state.notice?.action, state.notice?.meeting_id);
     const warning = isWarningKind(state.notice?.kind);
+    const NoticeIcon = warning
+      ? TriangleAlert
+      : state.notice?.kind === "note_saved"
+        ? StickyNote
+        : BellRing;
     return (
       <div
         ref={cardRef}
@@ -586,17 +607,15 @@ const ToastOverlay: React.FC = () => {
             className={`tnotice-icon ${warning ? "warn" : ""}`}
             aria-hidden="true"
           >
-            {warning ? <TriangleAlert size={16} /> : <BellRing size={16} />}
+            <NoticeIcon size={16} />
           </span>
           <div
             className={`tnotice-msg ${translatedError ? "tnotice-translation" : ""}`}
           >
-            {translatedError && (
-              <h2 className="tnotice-title">
-                {t("settings.translatedDictation.errorTitle")}
-              </h2>
+            {noticeText.title && (
+              <h2 className="tnotice-title">{noticeText.title}</h2>
             )}
-            <span className="tnotice-body">{noticeMessage}</span>
+            <span className="tnotice-body">{noticeText.body}</span>
           </div>
         </div>
         {noticeAction && (
@@ -674,7 +693,7 @@ const ToastOverlay: React.FC = () => {
           ? t("toast.recording", { app: confirmingApp })
           : detection
             ? t("toast.meetingDetected")
-            : (noticeMessage ?? "")}
+            : [noticeText.title, noticeText.body].filter(Boolean).join(". ")}
       </span>
       {state.notice !== null && detection === null
         ? renderNotice()

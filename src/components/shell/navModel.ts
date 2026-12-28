@@ -7,6 +7,7 @@
 export const HUB_SECTIONS = [
   "home",
   "meetings",
+  "notes",
   "dictionary",
   "settings",
   "help",
@@ -44,7 +45,8 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
     id: "notes",
     group: "main",
     labelKey: "sidebar.notes",
-    availability: "soon",
+    availability: "available",
+    section: "notes",
   },
   {
     id: "dictionary",
@@ -75,7 +77,7 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
   },
 ];
 
-/** Ctrl/Cmd+1..5 follow the rail order, skipping v1.1 entries. */
+/** Ctrl/Cmd+1..6 follow the rail order, skipping "soon" entries. */
 const SHORTCUT_SECTIONS: readonly HubSection[] = RAIL_ENTRIES.flatMap(
   (entry) => (entry.section ? [entry.section] : []),
 );

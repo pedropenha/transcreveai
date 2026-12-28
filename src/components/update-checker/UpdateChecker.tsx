@@ -38,9 +38,11 @@ const UpdateChecker: React.FC<UpdateCheckerProps> = ({ className = "" }) => {
     !isLoading && settings !== null && updateChecksLocked !== null;
   // Forced-off by system configuration (TRANSCREVE_DISABLE_UPDATER) overrides the
   // stored preference without persisting it, mirroring the backend's effective
-  // updater state.
+  // updater state. Offline mode turns it off as well (FR-011-08).
   const updateChecksEnabled =
-    (settings?.update_checks_enabled ?? false) && updateChecksLocked === false;
+    (settings?.update_checks_enabled ?? false) &&
+    settings?.offline_mode !== true &&
+    updateChecksLocked === false;
 
   const upToDateTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const isManualCheckRef = useRef(false);

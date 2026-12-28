@@ -1,3 +1,4 @@
+use crate::llm::endpoint::{is_local, redirect_policy, validate_base_url};
 use crate::settings::PostProcessProvider;
 use log::{debug, error, info};
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
@@ -179,9 +180,21 @@ pub(crate) fn create_client(
     provider: &PostProcessProvider,
     api_key: &str,
 ) -> Result<reqwest::Client, String> {
+    // FR-011-06: every provider request goes through here, so an address saved
+    // before the HTTPS rule existed is refused before the key leaves the app.
+    validate_base_url(&provider.base_url).map_err(|e| e.to_string())?;
     let headers = build_headers(provider, api_key)?;
-    reqwest::Client::builder()
+    let builder = reqwest::Client::builder()
         .default_headers(headers)
+        .redirect(redirect_policy());
+    // A system proxy would take a request meant for this computer out of it,
+    // in plain text.
+    let builder = if is_local(&provider.base_url) {
+        builder.no_proxy()
+    } else {
+        builder
+    };
+    builder
         .build()
         .map_err(|e| report_reqwest_error("Failed to build HTTP client", &e))
 }

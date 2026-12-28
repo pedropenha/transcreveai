@@ -325,6 +325,18 @@ pub enum ClipboardHandling {
     CopyToClipboard,
 }
 
+/// Space around the inserted text (FR-014-01). `Smart` opens the text with a
+/// space only when it continues the previous dictation; `AlwaysTrailing` ends
+/// every text with one (the former `append_trailing_space`).
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum InsertionSpacing {
+    #[default]
+    Smart,
+    AlwaysTrailing,
+    None,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum AutoSubmitKey {
@@ -647,7 +659,7 @@ pub struct AppSettings {
     #[serde(default)]
     pub mute_while_recording: bool,
     #[serde(default)]
-    pub append_trailing_space: bool,
+    pub insertion_spacing: InsertionSpacing,
     #[serde(default = "default_app_language")]
     pub app_language: String,
     #[serde(default = "default_theme")]
@@ -1500,6 +1512,19 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
 
+    // FR-007-01: speak a note; the text is saved in the Notes page instead of
+    // being typed. Missing-key merge on load, like `meeting_toggle`.
+    bindings.insert(
+        crate::voice_notes::VOICE_NOTE_BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::voice_notes::VOICE_NOTE_BINDING.to_string(),
+            name: "Voice Note".to_string(),
+            description: "Saves what you say as a note.".to_string(),
+            default_binding: "ctrl+alt+n".to_string(),
+            current_binding: "ctrl+alt+n".to_string(),
+        },
+    );
+
     AppSettings {
         settings_schema_version: default_settings_schema_version(),
         bindings,
@@ -1547,7 +1572,7 @@ pub fn get_default_settings() -> AppSettings {
         assistant_provider_id: None,
         llm_escalation_model: None,
         mute_while_recording: false,
-        append_trailing_space: false,
+        insertion_spacing: InsertionSpacing::default(),
         app_language: default_app_language(),
         theme: default_theme(),
         experimental_enabled: false,
@@ -1901,6 +1926,20 @@ fn apply_settings_migrations(
         }
     }
 
+    // One-time spacing migration (FR-014-01): the retired `append_trailing_space`
+    // toggle. Whoever had it on keeps exactly what they had; everyone else gets
+    // `smart`, already the default.
+    if settings_value.get("insertion_spacing").is_none() {
+        let had_trailing_space = settings_value
+            .get("append_trailing_space")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        if had_trailing_space {
+            settings.insertion_spacing = InsertionSpacing::AlwaysTrailing;
+            updated = true;
+        }
+    }
+
     if stored_schema_version < 4 {
         // Feedback sounds shipped at full volume — far too loud. Stores still
         // carrying the old default (explicitly or by never touching the
@@ -1935,11 +1974,11 @@ pub fn update_checks_forced_disabled() -> bool {
 }
 
 /// Effective updater state: the user's stored preference, overridden to `false`
-/// while `TRANSCREVE_DISABLE_UPDATER` is set. Callers deciding whether to actually
+/// in offline mode and while `TRANSCREVE_DISABLE_UPDATER` is set. Callers deciding whether to actually
 /// check for updates must use this rather than reading `update_checks_enabled`
 /// directly, so the forced-off state never leaks into the persisted setting.
 pub fn update_checks_effectively_enabled(settings: &AppSettings) -> bool {
-    settings.update_checks_enabled && !update_checks_forced_disabled()
+    settings.update_checks_enabled && !settings.offline_mode && !update_checks_forced_disabled()
 }
 
 pub fn write_settings(app: &AppHandle, settings: AppSettings) {
@@ -2687,6 +2726,36 @@ mod tests {
         assert_eq!(settings.insertion_method, InsertionMethod::Type);
     }
 
+    /// AC-014-07: the retired toggle keeps its behavior; a store that never
+    /// used it gets `smart`, and an explicit new key always wins.
+    #[test]
+    fn insertion_spacing_migrates_from_append_trailing_space() {
+        for (append, explicit, expected) in [
+            (Some(true), None, InsertionSpacing::AlwaysTrailing),
+            (Some(false), None, InsertionSpacing::Smart),
+            (None, None, InsertionSpacing::Smart),
+            (Some(true), Some("none"), InsertionSpacing::None),
+        ] {
+            let mut stored = default_settings_json();
+            let map = stored.as_object_mut().unwrap();
+            map.remove("insertion_spacing");
+            if let Some(append) = append {
+                map.insert("append_trailing_space".into(), serde_json::json!(append));
+            }
+            if let Some(explicit) = explicit {
+                map.insert("insertion_spacing".into(), serde_json::json!(explicit));
+            }
+
+            let mut settings: AppSettings =
+                serde_json::from_value(stored.clone()).expect("store must parse");
+            apply_settings_migrations(&mut settings, &stored);
+            assert_eq!(
+                settings.insertion_spacing, expected,
+                "append={append:?} explicit={explicit:?}"
+            );
+        }
+    }
+
     /// Users on a removed locale (e.g. the retired bare `pt`, or `de`) are
     /// folded onto the closest of en/pt-BR during the schema-3 migration.
     #[test]
@@ -2847,6 +2916,19 @@ mod tests {
         assert_eq!(binding.id, "meeting_toggle");
         assert_eq!(binding.default_binding, "ctrl+alt+m");
         assert_eq!(binding.current_binding, "ctrl+alt+m");
+    }
+
+    #[test]
+    fn default_bindings_include_the_voice_note_with_a_free_shortcut() {
+        let settings = get_default_settings();
+        let binding = &settings.bindings["voice_note"];
+        assert_eq!(binding.default_binding, "ctrl+alt+n");
+        let same_shortcut = settings
+            .bindings
+            .values()
+            .filter(|other| other.default_binding == binding.default_binding)
+            .count();
+        assert_eq!(same_shortcut, 1);
     }
 
     /// `get_settings` merges `get_default_settings().bindings` for missing

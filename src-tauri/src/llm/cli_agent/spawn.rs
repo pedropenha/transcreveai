@@ -1,6 +1,7 @@
 //! Binary resolution (FR-012-02), the sanitized child environment
 //! (NFR-012-02) and headless process execution with process-tree teardown.
 
+use super::process_tree::{kill_process_tree, ChildTreeGuard};
 use super::validate::validate_binary_override;
 use super::{CliAgentSpec, HeadlessOutput, MAX_STDOUT_BYTES};
 use crate::llm::types::LlmError;
@@ -288,7 +289,7 @@ pub(crate) fn native_launch_binary(path: &Path, spec: &CliAgentSpec) -> Option<P
 ///
 /// `COMSPEC` is deliberately absent: a user-supplied `cmd.exe` shim path is
 /// not something the child should inherit (system binaries we spawn
-/// ourselves resolve via `%SystemRoot%\System32`, see [`system_tool`]).
+/// ourselves resolve via `%SystemRoot%\System32`, see `process_tree::system_tool`).
 /// Note `HTTP_PROXY`/`HTTPS_PROXY` may embed credentials
 /// (`http://user:pass@proxy`) — they are forwarded because the CLI cannot
 /// reach its backend on corporate networks without them, and the child is
@@ -457,82 +458,6 @@ pub(crate) fn sanitize_detail(raw: &str) -> String {
         .collect::<String>()
 }
 
-/// Resolve a Windows system binary from `%SystemRoot%\System32` — never via
-/// PATH, which can be attacker-influenced through the environment.
-#[cfg(windows)]
-fn system_tool(name: &str) -> PathBuf {
-    let root = std::env::var_os("SystemRoot")
-        .or_else(|| std::env::var_os("WINDIR"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
-    root.join("System32").join(name)
-}
-
-/// Kill the spawned process **tree**. Native CLIs may spawn helpers;
-/// a bare `kill()` would orphan those mid-call and leave them holding
-/// the captured pipes. `taskkill /T` walks the tree. On unix the child is
-/// spawned in its own process group (`process_group(0)`), so `kill(-pgid)`
-/// takes the grandchildren with it.
-async fn kill_process_tree(child: &mut tokio::process::Child) {
-    #[cfg(windows)]
-    if let Some(pid) = child.id() {
-        let _ = tokio::process::Command::new(system_tool("taskkill.exe"))
-            .args(["/PID", &pid.to_string(), "/T", "/F"])
-            .creation_flags(0x0800_0000)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await;
-    }
-    #[cfg(unix)]
-    if let Some(pid) = child.id() {
-        // pgid == pid (process_group(0) at spawn). Negative pid = whole
-        // group; ESRCH just means it already exited.
-        unsafe {
-            libc::kill(-(pid as i32), libc::SIGKILL);
-        }
-    }
-    let _ = child.kill().await;
-}
-
-/// Sync variant for `Drop` — the cancel path aborts the `run_headless`
-/// future, which tears down without an await point, so `taskkill`/`kill`
-/// are invoked synchronously. Both calls are fast local operations.
-fn kill_process_tree_sync(child: &mut tokio::process::Child) {
-    #[cfg(windows)]
-    if let Some(pid) = child.id() {
-        use std::os::windows::process::CommandExt;
-        let _ = std::process::Command::new(system_tool("taskkill.exe"))
-            .args(["/PID", &pid.to_string(), "/T", "/F"])
-            .creation_flags(0x0800_0000)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .output();
-    }
-    #[cfg(unix)]
-    if let Some(pid) = child.id() {
-        unsafe {
-            libc::kill(-(pid as i32), libc::SIGKILL);
-        }
-    }
-    // The direct child too — a no-op when the tree-kill already got it.
-    let _ = child.start_kill();
-}
-
-/// RAII guard: while armed, dropping it kills the whole spawned process
-/// tree. The cancel path aborts the `run_headless` future — without this
-/// guard the drop would rely on `kill_on_drop`, which only reaches the
-/// direct child and orphans the `.cmd` shim's `cmd.exe → node.exe`
-/// grandchildren mid-call (AC-012-05). Stays armed through the success path
-/// as well: a shim that exits but leaves a grandchild holding our pipes is
-/// torn down with it.
-pub(crate) struct ChildTreeGuard {
-    child: tokio::process::Child,
-    armed: bool,
-}
-
 /// Aborting the parent future must also release owned prompt buffers and pipes;
 /// dropping a JoinHandle alone detaches its task.
 struct PipeTaskGuard(Vec<tokio::task::AbortHandle>);
@@ -541,33 +466,6 @@ impl Drop for PipeTaskGuard {
     fn drop(&mut self) {
         for task in &self.0 {
             task.abort();
-        }
-    }
-}
-
-impl ChildTreeGuard {
-    pub(super) fn new(child: tokio::process::Child) -> Self {
-        Self { child, armed: true }
-    }
-}
-
-impl std::ops::Deref for ChildTreeGuard {
-    type Target = tokio::process::Child;
-    fn deref(&self) -> &Self::Target {
-        &self.child
-    }
-}
-
-impl std::ops::DerefMut for ChildTreeGuard {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.child
-    }
-}
-
-impl Drop for ChildTreeGuard {
-    fn drop(&mut self) {
-        if self.armed {
-            kill_process_tree_sync(&mut self.child);
         }
     }
 }
@@ -753,10 +651,10 @@ pub(crate) async fn run_headless(
                 task.abort();
             }
             kill_process_tree(&mut child).await;
-            child.armed = false; // explicitly reaped — Drop stays quiet
-                                 // Drain tasks may still be blocked on pipes a surviving
-                                 // grandchild inherited — the result is a timeout either way, so
-                                 // the captured prefix is abandoned rather than awaited.
+            child.disarm(); // explicitly reaped — Drop stays quiet
+                            // Drain tasks may still be blocked on pipes a surviving
+                            // grandchild inherited — the result is a timeout either way, so
+                            // the captured prefix is abandoned rather than awaited.
             stdout_task.abort();
             stderr_task.abort();
             return Err(LlmError::Timeout);

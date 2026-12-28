@@ -34,7 +34,7 @@
 //! - **Self (FR-008-06)**: the classifier already drops our own exe before
 //!   matches reach us; any-call re-checks `self_exe_name` on raw usages.
 //!
-//! Suppression boundary: the monitor gate (pause / offline / disabled) calls
+//! Suppression boundary: the monitor gate (pause / disabled) calls
 //! [`Detector::reset`], which ends live detections but keeps the `dismissed`
 //! set — a meeting the user dismissed does not re-toast after an un-pause.
 
@@ -115,7 +115,7 @@ pub enum DetectorOutput {
     Started(Detection),
     /// A live detection ended. `meeting_over` distinguishes a real
     /// FR-008-04 meeting end from a *lifecycle* end (detector `reset` on
-    /// pause/offline/disable, `detect_any_call` toggle-off): the toast
+    /// pause/disable, `detect_any_call` toggle-off): the toast
     /// closes on either, but only a real end may trigger the T-069
     /// auto-stop affordance (FR-008-14) — pausing detection mid-meeting
     /// must not kill a recording.
@@ -635,7 +635,7 @@ impl Detector {
     }
 
     /// Drop all tracked candidates — called when the gate suppresses
-    /// detection (paused, offline, `meeting_detection_enabled` off). Live,
+    /// detection (paused, `meeting_detection_enabled` off). Live,
     /// non-dismissed detections end cleanly (their `Ended` outputs are
     /// returned so the consumer can close toasts); the `dismissed` set
     /// survives on purpose.
@@ -644,7 +644,7 @@ impl Detector {
         for (_, tracked) in self.tracked.drain() {
             if let Some(live) = tracked.live {
                 if !live.dismissed {
-                    // Suppression (pause/offline/disabled), not the meeting
+                    // Suppression (pause/disabled), not the meeting
                     // ending — `meeting_over: false` keeps T-069's auto-stop
                     // from killing a recording when detection is paused.
                     outputs.push(DetectorOutput::Ended {

@@ -467,6 +467,8 @@ pub(crate) fn note_session_window() {
     #[cfg(target_os = "windows")]
     {
         use std::sync::atomic::Ordering;
+        // SAFETY: no arguments; returns a possibly-null window handle, which is only
+        // stored as an opaque id.
         let hwnd = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
         SESSION_WINDOW.store(hwnd.0 as isize, Ordering::SeqCst);
     }
@@ -533,6 +535,8 @@ mod windows_probe {
     struct HandleGuard(HANDLE);
     impl Drop for HandleGuard {
         fn drop(&mut self) {
+            // SAFETY: the guard is the only owner of a handle returned by OpenProcess or
+            // OpenProcessToken, so it is closed exactly once.
             unsafe {
                 let _ = CloseHandle(self.0);
             }
@@ -543,6 +547,9 @@ mod windows_probe {
     /// 0x2000 medium, 0x3000 high, 0x4000 system), or `None` when the token
     /// cannot be read.
     fn integrity_level(handle: HANDLE) -> Option<u32> {
+        // SAFETY: the token is query-only and closed by its guard. The label is
+        // read from storage aligned for it, after the OS filled it, and the SID
+        // it points to lives in that same storage until the end of the block.
         unsafe {
             let mut token = HANDLE::default();
             OpenProcessToken(handle, TOKEN_QUERY, &mut token).ok()?;
@@ -553,7 +560,7 @@ mod windows_probe {
             if len == 0 {
                 return None;
             }
-            let mut buf = vec![0u8; len as usize];
+            let mut buf = vec![0usize; (len as usize).div_ceil(std::mem::size_of::<usize>())];
             GetTokenInformation(
                 token,
                 TokenIntegrityLevel,
@@ -581,6 +588,9 @@ mod windows_probe {
     /// `OpenProcess`/token failures count as elevated — the common cause is
     /// exactly the access check we're probing for.
     fn process_is_elevated_target(pid: u32) -> bool {
+        // SAFETY: GetCurrentProcess returns a pseudo-handle that needs no closing;
+        // `handle` comes from a successful OpenProcess and `_guard` closes it
+        // only after `integrity_level` has returned.
         unsafe {
             let ours =
                 integrity_level(GetCurrentProcess()).unwrap_or(SECURITY_MANDATORY_MEDIUM_RID);
@@ -603,6 +613,9 @@ mod windows_probe {
 
     /// Full image path of `pid`, `None` when the process can't be opened.
     fn process_image_name(pid: u32) -> Option<String> {
+        // SAFETY: `handle` stays open until `_guard` drops; `buf` holds `len` UTF-16
+        // units and the call writes at most that many, updating `len` to the
+        // written length.
         unsafe {
             let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let _guard = HandleGuard(handle);
@@ -625,6 +638,8 @@ mod windows_probe {
     /// class of perfectly normal apps.
     fn is_desktop_window(hwnd: HWND) -> bool {
         let mut buf = [0u16; 64];
+        // SAFETY: the binding passes `buf`'s own length, so the call cannot write past
+        // it; a stale `hwnd` only makes it return 0.
         let len = unsafe { GetClassNameW(hwnd, &mut buf) };
         if len <= 0 {
             return false;
@@ -634,6 +649,7 @@ mod windows_probe {
     }
 
     pub fn probe() -> ForegroundTarget {
+        // SAFETY: no arguments; returns a possibly-null window handle.
         let hwnd = unsafe { GetForegroundWindow() };
         if hwnd.0.is_null() {
             // Lock screen, secure desktop (UAC), or no focus at all.
@@ -652,6 +668,8 @@ mod windows_probe {
             };
         }
         let mut pid: u32 = 0;
+        // SAFETY: `pid` is a live, writable u32 for the call; a stale `hwnd` makes it
+        // fail and leaves `pid` at 0.
         unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
         if pid == 0 {
             return ForegroundTarget {

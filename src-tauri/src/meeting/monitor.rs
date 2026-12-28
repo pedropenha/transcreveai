@@ -8,10 +8,11 @@
 //! snapshot is re-read, so the loop satisfies both the notify path and the
 //! 2 s polling fallback with one code path.
 //!
-//! Gates (T-007 settings): while detection is paused
-//! (`meeting_detection_paused_until_ms` in the future) or `offline_mode` is
-//! on, snapshots are ignored entirely — nothing is classified and any tracked
-//! state is dropped so an un-pause starts clean.
+//! Gates (T-007 settings): while detection is off or paused
+//! (`meeting_detection_paused_until_ms` in the future), snapshots are ignored
+//! entirely — nothing is classified and any tracked state is dropped so an
+//! un-pause starts clean. Offline mode does not stop it: detecting, recording
+//! and transcribing a meeting all happen on this computer.
 
 use std::collections::HashMap;
 use std::io;
@@ -35,18 +36,12 @@ pub struct DetectionGate {
     pub enabled: bool,
     /// `meeting_detection_paused_until_ms` (T-007 tray pause, FR-010-14).
     pub paused_until_ms: Option<i64>,
-    /// `privacy.offline_mode` (FR-011-08): while on, the detector stays quiet
-    /// — detection itself is local, but the pipeline it gates (toast →
-    /// notetaker → STT) is not.
-    pub offline_mode: bool,
 }
 
 impl DetectionGate {
     /// Current instant in unix-ms is supplied so the gate stays pure/testable.
     pub fn suppressed(&self, now_ms: i64) -> bool {
-        !self.enabled
-            || tray::meeting_detection_is_paused(self.paused_until_ms, now_ms)
-            || self.offline_mode
+        !self.enabled || tray::meeting_detection_is_paused(self.paused_until_ms, now_ms)
     }
 }
 
@@ -173,22 +168,19 @@ mod tests {
     }
 
     #[test]
-    fn gate_suppressed_when_disabled_paused_or_offline() {
+    fn gate_suppressed_when_disabled_or_paused() {
         let now = 1_000_000i64;
-        let gate = |enabled, until, offline| DetectionGate {
+        let gate = |enabled, until| DetectionGate {
             enabled,
             paused_until_ms: until,
-            offline_mode: offline,
         };
-        assert!(!gate(true, None, false).suppressed(now));
-        assert!(!gate(true, Some(now), false).suppressed(now));
-        assert!(!gate(true, Some(now - 1), false).suppressed(now));
-        assert!(gate(true, Some(now + 1), false).suppressed(now));
-        assert!(gate(true, None, true).suppressed(now));
-        assert!(gate(true, Some(now + 1), true).suppressed(now));
+        assert!(!gate(true, None).suppressed(now));
+        assert!(!gate(true, Some(now)).suppressed(now));
+        assert!(!gate(true, Some(now - 1)).suppressed(now));
+        assert!(gate(true, Some(now + 1)).suppressed(now));
         // The FR-008-15 master switch gates everything.
-        assert!(gate(false, None, false).suppressed(now));
-        assert!(gate(false, Some(now - 1), false).suppressed(now));
+        assert!(gate(false, None).suppressed(now));
+        assert!(gate(false, Some(now - 1)).suppressed(now));
     }
 
     #[test]

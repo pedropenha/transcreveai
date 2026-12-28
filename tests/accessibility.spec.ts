@@ -8,7 +8,6 @@ const SETTINGS_PAGES = [
   "Microphone & sounds",
   "Models",
   "Languages",
-  "API with your own key",
   "Meeting summaries",
   "Assistant",
   "System",
@@ -29,6 +28,7 @@ async function openHub(page: Page, scheme: "light" | "dark") {
     },
     get_filler_words: ["um", "like"],
     meeting_search: [],
+    notes_list: [],
     meeting_current: null,
     meeting_list_templates: [],
     assistant_list_templates: [],
@@ -74,7 +74,7 @@ for (const scheme of ["light", "dark"] as const) {
       await openHub(page, scheme);
     });
 
-    for (const title of ["Home", "Notetaker", "Help"]) {
+    for (const title of ["Home", "Notetaker", "Notes", "Help"]) {
       test(`${title} including empty states has zero axe violations`, async ({
         page,
       }) => {
@@ -111,14 +111,15 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
 
-    test("Ctrl+1..5 reaches every section and Tab/Enter activates dictionary controls", async ({
+    test("Ctrl+1..6 reaches every section and Tab/Enter activates dictionary controls", async ({
       page,
     }) => {
       for (const [key, title] of [
         ["2", "Notetaker"],
-        ["3", "Dictionary"],
-        ["4", "Settings"],
-        ["5", "Help"],
+        ["3", "Notes"],
+        ["4", "Dictionary"],
+        ["5", "Settings"],
+        ["6", "Help"],
         ["1", "Home"],
       ]) {
         await page.keyboard.press(`Control+${key}`);
@@ -128,7 +129,7 @@ for (const scheme of ["light", "dark"] as const) {
         );
       }
 
-      await page.keyboard.press("Control+3");
+      await page.keyboard.press("Control+4");
       const vocabulary = page
         .getByRole("group", { name: "Kind of entry" })
         .getByRole("button", { name: /Vocabulary/ });

@@ -12,11 +12,13 @@ mod connectors;
 pub use connector_mcp::run_stdio as run_connectors_mcp;
 mod clipboard;
 mod commands;
+mod data_erasure;
 pub mod db;
 mod dictation_origin;
 mod helpers;
 mod input;
 mod insertion;
+mod insertion_spacing;
 mod llm;
 mod llm_client;
 mod managers;
@@ -31,6 +33,7 @@ mod overlay;
 mod paste_tx;
 pub mod pipeline;
 pub mod portable;
+mod quit;
 mod secrets;
 mod secure_input;
 mod settings;
@@ -43,6 +46,7 @@ mod tray;
 mod tray_i18n;
 mod updater_policy;
 mod utils;
+mod voice_notes;
 mod window_labels;
 
 pub use cli::CliArgs;
@@ -389,18 +393,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 tray::update_tray_menu(app);
             }
             "offline_mode" => {
-                let mut settings = settings::get_settings(app);
-                settings.offline_mode = !settings.offline_mode;
-                let enabled = settings.offline_mode;
-                settings::write_settings(app, settings);
-                let _ = app.emit(
-                    "settings-changed",
-                    serde_json::json!({
-                        "setting": "offline_mode",
-                        "value": enabled
-                    }),
-                );
-                tray::update_tray_menu(app);
+                let is_offline = settings::get_settings(app).offline_mode;
+                commands::privacy::set_offline_mode(app, !is_offline);
             }
             "check_updates" => {
                 let settings = settings::get_settings(app);
@@ -437,7 +431,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                         return;
                     }
                 }
-                app.exit(0);
+                quit::quit_after_saving(app);
             }
             _ => {}
         })
@@ -996,7 +990,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             shortcut::suspend_all_bindings,
             shortcut::resume_all_bindings,
             shortcut::change_mute_while_recording_setting,
-            shortcut::change_append_trailing_space_setting,
+            shortcut::change_insertion_spacing_setting,
             shortcut::change_lazy_stream_close_setting,
             shortcut::change_vad_enabled_setting,
             shortcut::change_vad_backend_setting,
@@ -1137,6 +1131,17 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::meeting_rules::meeting_rule_add,
             commands::meeting_rules::meeting_rule_set_action,
             commands::meeting_rules::meeting_rule_delete,
+            commands::meeting_settings::meeting_settings_update,
+            commands::notes::notes_list,
+            commands::notes::note_get,
+            commands::notes::note_create,
+            commands::notes::note_save,
+            commands::notes::note_set_pinned,
+            commands::notes::note_delete,
+            commands::notes::note_restore,
+            commands::notes::note_toggle_dictation,
+            commands::notes::note_dictation_status,
+            commands::notes::note_retry_unsaved,
             commands::toast::toast_set_collapsed,
             commands::toast::toast_reopen,
             commands::toast::toast_dismiss,
@@ -1161,6 +1166,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::connector_mcp::mcp_pair,
             commands::connector_mcp::mcp_revoke,
             commands::connector_mcp::mcp_config,
+            commands::privacy::change_offline_mode_setting,
+            commands::privacy::data_erase_request,
+            commands::privacy::data_erase_take_outcome,
             helpers::clamshell::is_laptop,
         ])
         .events(collect_events![
@@ -1544,7 +1552,9 @@ pub fn run(cli_args: CliArgs) {
                     if window.label() == window_labels::HUB
                         && (no_tray || !settings.show_tray_icon)
                     {
-                        window.app_handle().exit(0);
+                        api.prevent_close();
+                        let _res = window.hide();
+                        quit::quit_after_saving(window.app_handle());
                         return;
                     }
                 }
@@ -1586,6 +1596,11 @@ pub fn run(cli_args: CliArgs) {
         .invoke_handler(invoke_handler)
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
+
+    // Before anything reads the settings: once read, they would be written back.
+    if !headless_mode {
+        data_erasure::run_pending(app.handle());
+    }
 
     // Must sit between build() and run(): see the doc comment.
     #[cfg(target_os = "macos")]
