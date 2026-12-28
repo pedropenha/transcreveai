@@ -202,8 +202,16 @@ pub async fn pair(
     connection_ids.dedup();
     let state = app.state::<ConnectorMcpState>();
     let _guard = state.mutation.lock().await;
-    let mut grants = load_grants(app)?;
-    grants.retain(|g| !g.grant.revoked && g.grant.expires_at > now());
+    let (mut grants, ended): (Vec<_>, Vec<_>) = load_grants(app)?
+        .into_iter()
+        .partition(|g| !g.grant.revoked && g.grant.expires_at > now());
+    // Forgetting the pairing alone would leave its credential in the vault
+    // with nothing pointing at it.
+    for stored in &ended {
+        secrets::secret_store()
+            .delete(&key(&stored.grant.client_id)?)
+            .map_err(|_| "vault_unavailable")?;
+    }
     if grants.len() >= MAX_GRANTS {
         return Err("grant_limit".into());
     }
@@ -259,6 +267,16 @@ pub async fn revoke(app: &AppHandle, id: &str) -> BridgeResult<()> {
     secrets::secret_store()
         .delete(&vault_key)
         .map_err(|_| "vault_unavailable".to_owned())
+}
+
+/// Every pairing, for "Apagar todos os dados" (FR-011-13). One that fails does
+/// not spare the others.
+pub async fn revoke_all(app: &AppHandle) -> BridgeResult<()> {
+    let mut outcome = Ok(());
+    for stored in load_grants(app)? {
+        outcome = revoke(app, &stored.grant.client_id).await.and(outcome);
+    }
+    outcome
 }
 
 pub async fn configuration(app: &AppHandle, id: &str) -> BridgeResult<McpConfiguration> {

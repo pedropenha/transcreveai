@@ -18,28 +18,30 @@ O app escuta o microfone, instala um hook global de teclado, injeta teclas, lê 
 
 ### Rede
 
-- **FR-011-06** Somente HTTPS, exceto `http://` para `localhost`, `127.0.0.1`, `::1` (Ollama, servidores locais).
-- **FR-011-07** O app só se conecta a: URLs de download do catálogo de modelos, o provedor LLM configurado pelo usuário (BYOK) e — na v1.1+ — hosts dos provedores STT configurados e o servidor de atualização. Nenhuma outra conexão de saída (verificável).
-- **FR-011-08** **Modo offline** (Configurações e bandeja): bloqueia toda chamada de rede de provedores; a UI indica claramente; provedores em nuvem ficam indisponíveis e o fallback local é usado.
+- **FR-011-06** Somente HTTPS, exceto `http://` para `localhost`, `127.0.0.1`, `::1` (Ollama, servidores locais). Um redirecionamento não sai deste computador nem entra nele: o que vai para um servidor local fica local.
+- **FR-011-07** O app só se conecta a: URLs de download do catálogo de modelos, o provedor LLM configurado pelo usuário (BYOK), os serviços que ele conectou (F013) e o servidor de atualização. Nenhuma outra conexão de saída (verificável).
+- **FR-011-08** **Modo offline** (Configurações e bandeja): bloqueia toda chamada de rede a provedores e a serviços conectados, e a busca por versões novas; a UI indica claramente. O que não sai do computador continua: ditado, detecção, gravação e transcrição de reuniões, e um provedor em `localhost` ou o Apple Intelligence. Só um download de modelo pedido pelo usuário ainda usa a rede.
 - **FR-011-09** Sem telemetria/analytics na v1. Relatório de erro só é gerado localmente e o usuário decide enviar (P2).
 - **FR-011-10** Respeitar proxy do sistema / `HTTPS_PROXY`.
 
 ### O que sai da máquina (transparência)
 
-- **FR-011-11** Tela "O que é enviado" em Privacidade, gerada a partir da configuração atual:
+- **FR-011-11** Tela "O que é enviado" em Privacidade, gerada a partir da configuração atual. Cada linha diz o destino pelo nome, ou que nada é enviado; o que ainda está sendo lido, ou não pôde ser verificado, nunca aparece como seguro:
   | Dado | Para quem | Quando |
   |---|---|---|
-  | Áudio do ditado | Provedor STT de ditado (se nuvem — v1.1+; na v1 nunca sai) | A cada ditado |
-  | Texto ditado + categoria/nome do app | Provedor LLM (se configurado — v1.1+) | Limpeza (F004) |
-  | Texto selecionado + instrução | Provedor LLM (v1.1+) | Command Mode (F006) |
-  | Áudio da reunião | Provedor STT de reuniões (se nuvem — v1.1+; na v1 nunca sai) | Gravação/processamento |
-  | Transcrição + minhas notas | Provedor LLM (BYOK, se configurado) | Resumo (F009) |
-  | Título da janela | Provedor LLM | Só se `send_window_title` = ligado |
+  | Áudio dos ditados e das reuniões | Ninguém: a transcrição é local | — |
+  | Texto do ditado | Provedor LLM escolhido | Só no atalho de ditado com IA, se ligado |
+  | Transcrição, notas e título da reunião | Provedor LLM escolhido e, se o login dele expirar, os outros provedores configurados que assumem o resumo | Resumo (F009) |
+  | Perguntas ao assistente, com trechos de ditados e reuniões recentes | Provedor do assistente | A cada pergunta (F012) |
+  | Itens para serviços conectados | Os serviços conectados | Só o que o usuário mandar (F013) |
+  | Modelos de voz e versões novas | Ninguém: o app só baixa | — |
+
+  Um provedor neste computador (`localhost`, Apple Intelligence) aparece como "Fica neste computador". O título da janela só vai ao LLM com `send_window_title` ligado, a partir da v1.1.
 
 ### Dados locais
 
 - **FR-011-12** Retenção configurável (ver [data-model](../../architecture/data-model.md#4-retenção)); limpeza automática.
-- **FR-011-13** "Apagar todos os dados": remove banco, áudios (inclusive o áudio preservado de sessões falhas em `audio/dictations`, F002/T-022), notas, reuniões, modelos (opcional) e segredos, com confirmação digitada.
+- **FR-011-13** "Apagar todos os dados": remove banco, áudios (inclusive o áudio preservado de sessões falhas em `audio/dictations`, F002/T-022), notas, reuniões, modelos (opcional) e segredos, com confirmação digitada. As chaves, as conexões e os dados da web view saem na hora; os arquivos, na próxima abertura, antes de qualquer coisa os ler — por isso o app reinicia sozinho. Uma falha não poupa o resto, e a próxima abertura diz se algo ficou (arquivo em uso, ou cofre do sistema que não respondeu). Não pode ser pedido durante um ditado ou uma reunião. Da pasta de modelos compartilhada com outros programas, só saem os arquivos dos modelos que o app oferece.
 - **FR-011-14** P2: criptografia do banco (SQLCipher) com chave no cofre do SO.
 - **FR-011-15** Arquivos criados com permissões apenas do usuário (pasta em `%APPDATA%`, herdando ACL do perfil).
 

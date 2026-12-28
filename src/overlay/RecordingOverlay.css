@@ -579,7 +579,7 @@
   width: var(--flowbar-size-recording-width);
   height: var(--flowbar-size-recording-height);
 }
-.f-translation-marker {
+.f-mode-marker {
   position: absolute;
   top: 2px;
   left: 50%;

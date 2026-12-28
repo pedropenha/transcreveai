@@ -12,6 +12,8 @@ use crate::stt::types::{HealthReport, ProviderId};
 use serde_json::{json, Value};
 use std::time::Duration;
 
+// `health_check` ainda não tem chamador (tela de provedores).
+#[allow(dead_code)]
 const HEALTH_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// System prompts at least this long are sent as a cached content block —

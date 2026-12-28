@@ -13,6 +13,9 @@
 //! encoding are testable without the Win32 API; results (including failures)
 //! are cached per exe path in a bounded map.
 
+// Sem extrator no Linux, o módulo inteiro fica sem chamador nesse alvo.
+#![cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+
 use std::collections::HashMap;
 use std::sync::Mutex;
 

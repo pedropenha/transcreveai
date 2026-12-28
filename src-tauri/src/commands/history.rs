@@ -395,14 +395,34 @@ pub(crate) async fn retry_entry_transcription(
         ));
     }
 
+    let is_note = entry.mode == crate::voice_notes::HISTORY_MODE;
     let processed =
-        process_transcription_output(app, &transcription, entry.post_process_requested).await;
+        process_transcription_output(app, &transcription, entry.post_process_requested, !is_note)
+            .await;
+    if crate::voice_notes::retry_creates_note(&entry.mode, &entry.status) {
+        if processed.final_text.trim().is_empty() {
+            return Err(CommandError::new(
+                CommandErrorCode::InvalidInput,
+                "Recording contains no speech",
+            ));
+        }
+        crate::voice_notes::forget_unsaved(&entry.final_text);
+        crate::voice_notes::deliver(app, &processed.final_text).map_err(|e| {
+            CommandError::logged(CommandErrorCode::Internal, "Failed to save the note", e)
+        })?;
+    }
+    let status = if is_note {
+        crate::voice_notes::SAVED_STATUS
+    } else {
+        "inserted"
+    };
     history_manager
         .update_transcription(
             id,
             transcription,
             processed.post_processed_text,
             processed.post_process_prompt,
+            status,
         )
         .map(|_| ())
         .map_err(|e| {

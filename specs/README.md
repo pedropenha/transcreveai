@@ -1,6 +1,6 @@
 # Transcreve.ai — Especificações (SDD)
 
-> **Transcreve.ai** é um app de ditado por voz + notas de reunião que replica o comportamento do **Wispr Flow**, com transcrição **local** (whisper.cpp / Parakeet) ou via **API paga com chave própria** (OpenAI, Groq, Deepgram ou endpoint compatível com OpenAI). **Na v1 só existe STT local**; STT em nuvem chega na v1.1+ ([ADR-0002](../docs/adr/0002-escopo-v1.md)).
+> **Transcreve.ai** é um app de ditado por voz + notas de reunião que replica o comportamento do **Wispr Flow**, com transcrição **só local** (whisper.cpp / Parakeet), no computador do usuário ([ADR-0007](../docs/adr/0007-sem-nuvem-e-sem-notion.md)).
 
 ## Hierarquia
 
@@ -36,11 +36,11 @@ Detalhes em [constitution.md](constitution.md#0-hierarquia-de-autoridade). Se um
 | [architecture/contracts.md](architecture/contracts.md)                           | Traits de provedores, APIs externas, IPC                      | —                                 |
 | [features/001-flow-bar](features/001-flow-bar/spec.md)                           | Barra flutuante (idle, hover com 2 opções, estados)           | v1                                |
 | [features/002-hotkeys-dictation](features/002-hotkeys-dictation/spec.md)         | Atalhos globais e sessão de ditado                            | v1                                |
-| [features/003-transcription-engines](features/003-transcription-engines/spec.md) | Motores locais e em nuvem, modelos, chaves                    | v1 (local) · v1.1+ (nuvem)        |
+| [features/003-transcription-engines](features/003-transcription-engines/spec.md) | Motores locais e modelos                                      | v1                                |
 | [features/004-text-pipeline](features/004-text-pipeline/spec.md)                 | Limpeza, dicionário, snippets, estilos                        | v1 (determinístico) · v1.1+ (LLM) |
 | [features/005-text-insertion](features/005-text-insertion/spec.md)               | Inserir texto no app com foco                                 | v1                                |
 | [features/006-command-mode](features/006-command-mode/spec.md)                   | Editar texto selecionado por voz                              | v1.1+                             |
-| [features/007-notes-scratchpad](features/007-notes-scratchpad/spec.md)           | Notas por voz (Scratchpad)                                    | v1.1+                             |
+| [features/007-notes-scratchpad](features/007-notes-scratchpad/spec.md)           | Notas por voz, no estilo do Notas da Apple                    | 1.0.6                             |
 | [features/008-meeting-detection](features/008-meeting-detection/spec.md)         | Detectar reunião e mostrar popup                              | v1                                |
 | [features/009-meeting-notetaker](features/009-meeting-notetaker/spec.md)         | Gravar, transcrever e resumir reuniões                        | v1                                |
 | [features/010-hub-settings](features/010-hub-settings/spec.md)                   | Hub, histórico, configurações, onboarding, bandeja            | v1                                |
@@ -51,6 +51,15 @@ Detalhes em [constitution.md](constitution.md#0-hierarquia-de-autoridade). Se um
 ## Expansão proposta — conectores
 
 F013 ainda não altera o escopo aceito da v1: [spec](features/013-connectors/spec.md), [pesquisa](features/013-connectors/research.md), [plano e contratos](features/013-connectors/plan.md) e [ADR-0004 proposto](../docs/adr/0004-conectores-e-mcp-independentes-do-provider.md). Notion/Azure DevOps por OAuth, exportação e assistente com Codex ou BYOK; MCP instalado/configurado primeiro e ações do resumo depois. [Jornada em duas fases](features/013-connectors/notetaker.md). [OAuth e persistência](features/013-connectors/oauth.md). Implementação planejada em T-094..T-103.
+
+## Decisões de 2026-12-24
+
+- [F007 — Notas por voz](features/007-notes-scratchpad/spec.md): 1.0.6.
+- [F014 — Espaçamento do texto ditado](features/014-dictation-spacing/spec.md): 1.0.6.
+- [F015 — Transcrever arquivo de áudio](features/015-file-transcription/spec.md): 1.1.
+- [F016 — Ouvir o computador: legenda e tradução](features/016-live-captions/spec.md): 1.1 (legenda) e 1.2 (tradução, só se passar na medição da T-125).
+
+F015 e F016 são exceções à paridade com o Wispr Flow ([ADR-0006](../docs/adr/0006-audio-do-computador-e-arquivos.md)). Transcrição na nuvem e Notion saíram do plano ([ADR-0007](../docs/adr/0007-sem-nuvem-e-sem-notion.md)). Ordem completa em [tasks.md](tasks.md#ordem-do-que-falta).
 
 ## Convenções
 

@@ -212,6 +212,15 @@ impl HotkeyMatcher {
         released
     }
 
+    /// Whether `event` is a press of any registered hotkey, including the
+    /// repeats Windows sends while it stays down (which `feed` ignores).
+    pub fn is_bound_press(&self, event: &KeyEvent) -> bool {
+        event.is_key_down
+            && self.bindings.values().any(|reg| {
+                reg.hotkey.key == event.key && reg.hotkey.modifiers.matches(event.modifiers)
+            })
+    }
+
     /// The persisted hotkey string for a binding (for dispatch/logging).
     pub fn hotkey_string(&self, binding_id: &str) -> Option<&str> {
         self.bindings
@@ -221,6 +230,8 @@ impl HotkeyMatcher {
 
     /// The parsed hotkey for a binding — the dispatcher needs the shape
     /// (modifier-only? involves Win/Alt?) to decide menu-mask injection.
+    /// Usado só pelos testes até o dispatcher consumi-lo.
+    #[allow(dead_code)]
     pub fn hotkey(&self, binding_id: &str) -> Option<Hotkey> {
         self.bindings.get(binding_id).map(|reg| reg.hotkey)
     }

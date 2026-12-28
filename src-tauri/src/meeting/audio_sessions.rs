@@ -275,7 +275,7 @@ mod tests {
 
     #[test]
     fn a_long_gap_between_snapshots_starts_a_new_identity() {
-        // Suppressed ticks (pause / offline / disabled) never call snapshot:
+        // Suppressed ticks (pause / disabled) never call snapshot:
         // a call that ended and restarted meanwhile must not inherit the old
         // since_ms — the detector keeps dismissed ids across a pause.
         let mut first_seen = FirstSeen::default();

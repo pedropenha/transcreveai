@@ -43,6 +43,8 @@ pub(crate) fn force_overlay_topmost(overlay_window: &tauri::webview::WebviewWind
     // Make sure the Win32 call happens on the UI thread
     let _ = overlay_clone.clone().run_on_main_thread(move || {
         if let Ok(hwnd) = overlay_clone.hwnd() {
+            // SAFETY: runs on the UI thread that owns the window, with the handle of the
+            // live `overlay_clone`; the other arguments are plain numbers and flags.
             unsafe {
                 // Force Z-order: make this window topmost without changing size/pos or stealing focus
                 let _ = SetWindowPos(
@@ -73,6 +75,8 @@ pub(crate) fn apply_overlay_extended_styles(overlay_window: &tauri::webview::Web
     let window = overlay_window.clone();
     let _ = window.clone().run_on_main_thread(move || {
         if let Ok(hwnd) = window.hwnd() {
+            // SAFETY: runs on the UI thread that owns the window; GWL_EXSTYLE reads and
+            // writes plain style bits, never a pointer.
             unsafe {
                 let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
                 let extended =

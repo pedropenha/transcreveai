@@ -33,6 +33,9 @@ fn set_mute(mute: bool) {
 
     #[cfg(target_os = "windows")]
     {
+        // SAFETY: COM is initialized on this thread first and never uninitialized here,
+        // so each interface below is valid until its own drop releases it;
+        // SetMute accepts a null event context.
         unsafe {
             use windows::Win32::{
                 Media::Audio::{
@@ -120,6 +123,8 @@ fn set_mute(mute: bool) {
 /// so we never strand the user's audio muted.
 #[cfg(target_os = "windows")]
 fn get_mute() -> Option<bool> {
+    // SAFETY: COM is initialized on this thread first and never uninitialized here, so
+    // each interface below is valid until its own drop releases it.
     unsafe {
         use windows::Win32::{
             Media::Audio::{

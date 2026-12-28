@@ -360,3 +360,20 @@ fn release_binding_emits_only_for_held_binding() {
     );
     assert!(m.release_binding("dictate").is_none());
 }
+
+/// F014: the edit signal ignores the app's own shortcuts, repeats included.
+#[test]
+fn bound_press_recognizes_registered_hotkeys_and_their_repeats() {
+    let mut m = HotkeyMatcher::new();
+    register(&mut m, "dictate", "ctrl+space");
+
+    let down = key_event(Modifiers::CTRL_LEFT, Some(Key::Space), true);
+    assert!(m.is_bound_press(&down));
+    m.feed(&down, now());
+    assert!(m.is_bound_press(&down));
+
+    let up = key_event(Modifiers::CTRL_LEFT, Some(Key::Space), false);
+    assert!(!m.is_bound_press(&up));
+    let plain_space = key_event(Modifiers::empty(), Some(Key::Space), true);
+    assert!(!m.is_bound_press(&plain_space));
+}

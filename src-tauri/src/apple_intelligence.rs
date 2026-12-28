@@ -17,6 +17,8 @@ extern "C" {
 
 // Safe wrapper functions
 pub fn check_apple_intelligence_availability() -> bool {
+    // SAFETY: no arguments; the Swift side checks the OS version itself and returns a
+    // plain C int.
     unsafe { is_apple_intelligence_available() == 1 }
 }
 

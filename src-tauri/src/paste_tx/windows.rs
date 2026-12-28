@@ -30,6 +30,7 @@ use crate::clipboard::send_return_key;
 use crate::input::EnigoState;
 use crate::settings::{AutoSubmitKey, ClipboardHandling, PasteMethod};
 use windows::Win32::Foundation::GlobalFree;
+use windows::Win32::Graphics::Gdi::{DeleteObject, HGDIOBJ};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardOwner,
     GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
@@ -40,7 +41,7 @@ use windows::Win32::System::Memory::{
 };
 use windows::Win32::System::Ole::{
     CF_BITMAP, CF_DSPBITMAP, CF_DSPENHMETAFILE, CF_DSPMETAFILEPICT, CF_DSPTEXT, CF_ENHMETAFILE,
-    CF_OWNERDISPLAY, CF_PALETTE, CF_UNICODETEXT,
+    CF_METAFILEPICT, CF_OWNERDISPLAY, CF_PALETTE, CF_UNICODETEXT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CopyImage, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
@@ -63,12 +64,37 @@ struct SavedFormat {
     data: Vec<u8>,
 }
 
+/// A copied HBITMAP, as a raw usize to cross threads. It belongs to the app
+/// until the clipboard takes it, and is freed when that never happens.
+struct SavedBitmap(usize);
+
+impl SavedBitmap {
+    /// The clipboard must be open and owned by this thread.
+    fn give_to_clipboard(self) {
+        // SAFETY: the handle is a live bitmap owned by `self`. On success the
+        // clipboard owns it, so it must not be freed here anymore.
+        let given = unsafe { SetClipboardData(CF_BITMAP.0 as u32, Some(HANDLE(self.0 as *mut _))) };
+        if given.is_ok() {
+            std::mem::forget(self);
+        }
+    }
+}
+
+impl Drop for SavedBitmap {
+    fn drop(&mut self) {
+        // SAFETY: a value that reaches its drop was never given away, so this
+        // is the only owner of the handle `CopyImage` returned.
+        unsafe {
+            let _ = DeleteObject(HGDIOBJ(self.0 as *mut _));
+        }
+    }
+}
+
 pub(super) struct WinTxShared {
     state: Mutex<TxState>,
     text: String,
     snapshot: Mutex<Vec<SavedFormat>>,
-    /// Copied HBITMAP (as raw usize), restored via SetClipboardData.
-    saved_bitmap: Mutex<Option<usize>>,
+    saved_bitmap: Mutex<Option<SavedBitmap>>,
     sequence: Mutex<u32>,
     app_handle: tauri::AppHandle,
     auto_submit: bool,
@@ -199,6 +225,9 @@ fn ensure_window_class(hinstance: HINSTANCE) {
             lpszClassName: CLASS_NAME,
             ..Default::default()
         };
+        // SAFETY: `wc` lives through the call; the class name is a static NUL-terminated
+        // literal and `paste_wnd_proc` a static function of this module, which is
+        // never unloaded.
         unsafe {
             RegisterClassW(&wc);
         }
@@ -286,8 +315,8 @@ unsafe fn restore_snapshot(shared: &WinTxShared) {
         }
     }
     if let Ok(mut bitmap) = shared.saved_bitmap.lock() {
-        if let Some(raw) = bitmap.take() {
-            let _ = SetClipboardData(CF_BITMAP.0 as u32, Some(HANDLE(raw as *mut _)));
+        if let Some(bitmap) = bitmap.take() {
+            bitmap.give_to_clipboard();
         }
     }
     let _ = CloseClipboard();
@@ -301,6 +330,10 @@ unsafe fn restore_snapshot(shared: &WinTxShared) {
 fn unsaveable_format_reason(format: u32) -> Option<&'static str> {
     if format == CF_ENHMETAFILE.0 as u32 {
         Some("enhanced metafile handle (not byte-copyable)")
+    } else if format == CF_METAFILEPICT.0 as u32 {
+        // Its bytes hold a metafile handle that dies with the clipboard's
+        // contents: a byte copy would bring back a dead handle.
+        Some("metafile-picture handle")
     } else if format == CF_DSPENHMETAFILE.0 as u32 {
         Some("display private enhanced metafile handle")
     } else if format == CF_DSPBITMAP.0 as u32 {
@@ -334,7 +367,7 @@ unsafe fn snapshot_clipboard(hwnd: HWND, shared: &WinTxShared) -> Result<(), Str
                     match CopyImage(handle, IMAGE_BITMAP_TYPE, 0, 0, LR_CREATEDIBSECTION_FLAG) {
                         Ok(copy) => {
                             if let Ok(mut slot) = shared.saved_bitmap.lock() {
-                                *slot = Some(copy.0 as usize);
+                                *slot = Some(SavedBitmap(copy.0 as usize));
                             }
                         }
                         Err(e) => warn!(
@@ -533,6 +566,9 @@ unsafe fn destroy_window_and_shared(hwnd: HWND) {
 }
 
 fn pump_thread(shared: Arc<WinTxShared>, ready: Sender<Result<(), String>>) {
+    // SAFETY: the window is created, pumped and destroyed on this thread. Its
+    // user data is one strong count of `shared`, taken back only when the window
+    // is destroyed. What is copied from the clipboard is owned by `shared`.
     unsafe {
         // Settle any previous transaction first so the snapshot captures the
         // user's original clipboard, not the previous transcript.
@@ -679,7 +715,7 @@ pub(super) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::System::Ole::{CF_ENHMETAFILE, CF_METAFILEPICT, CF_TEXT};
+    use windows::Win32::System::Ole::CF_TEXT;
 
     /// FR-005-02: formats that cannot be byte-copied must classify as
     /// skippable with a reason (they get logged), while ordinary
@@ -688,6 +724,7 @@ mod tests {
     fn unsaveable_format_reason_covers_the_gdi_skip_list() {
         for format in [
             CF_ENHMETAFILE.0 as u32,
+            CF_METAFILEPICT.0 as u32,
             CF_DSPENHMETAFILE.0 as u32,
             CF_DSPBITMAP.0 as u32,
             CF_DSPMETAFILEPICT.0 as u32,
@@ -702,16 +739,11 @@ mod tests {
         }
     }
 
-    /// Byte-copyable formats — text, metafile-picture and any private
-    /// registered format — go through the snapshot path.
+    /// Byte-copyable formats — text and any private registered format — go
+    /// through the snapshot path.
     #[test]
     fn byte_copyable_formats_are_not_skipped() {
-        for format in [
-            CF_UNICODETEXT.0 as u32,
-            CF_TEXT.0 as u32,
-            CF_METAFILEPICT.0 as u32,
-            0xC000,
-        ] {
+        for format in [CF_UNICODETEXT.0 as u32, CF_TEXT.0 as u32, 0xC000] {
             assert_eq!(unsaveable_format_reason(format), None);
         }
     }

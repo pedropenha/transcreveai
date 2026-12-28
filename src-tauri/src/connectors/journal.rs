@@ -157,6 +157,8 @@ pub fn list_by_meeting(
     rows.collect::<Result<_, _>>().map_err(db_error)
 }
 
+// Uma coluna por argumento; agrupar em struct só renomearia os campos.
+#[allow(clippy::too_many_arguments)]
 pub fn insert_link(
     conn: &Connection,
     meeting_id: &str,

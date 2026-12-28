@@ -1,5 +1,6 @@
-//! Etapa 1 — normalização (FR-004-01): trim, colapso de espaços e
-//! capitalização da primeira letra (do texto e de cada linha).
+//! Etapa 1 — normalização (FR-004-01): trim, colapso de espaços, espaço
+//! depois da pontuação (FR-014-10) e capitalização da primeira letra (do texto
+//! e de cada linha).
 //!
 //! "Remover segmentos filtrados como alucinação" acontece a montante, no
 //! pós-processamento do motor (`managers::transcription::postprocess` /
@@ -8,10 +9,12 @@
 
 /// Normaliza o texto cru: colapsa espaços horizontais, remove espaços ao
 /// redor de quebras de linha (preservando `\n` e `\n\n`), faz trim e
-/// capitaliza a primeira letra de cada linha.
-pub(super) fn run(text: &str) -> String {
+/// capitaliza a primeira letra de cada linha. `protected_terms` são as entradas
+/// do dicionário, cuja pontuação interna é preservada.
+pub(super) fn run(text: &str, protected_terms: &[String]) -> String {
     let collapsed = collapse_whitespace(text);
-    capitalize_sentence_starts(&collapsed, false)
+    let spaced = super::punctuation::run(&collapsed, protected_terms);
+    capitalize_sentence_starts(&spaced, false)
 }
 
 /// Colapsa espaços/tabs em um único espaço e remove espaços adjacentes a
@@ -86,6 +89,16 @@ pub(crate) fn capitalize_sentence_starts(text: &str, after_punctuation: bool) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn run(text: &str) -> String {
+        super::run(text, &[])
+    }
+
+    /// FR-014-10: o espaço entra antes da capitalização da etapa 5.
+    #[test]
+    fn separates_glued_sentences() {
+        assert_eq!(run("certo.Então vamos"), "Certo. Então vamos");
+    }
 
     #[test]
     fn trims_and_collapses_spaces() {

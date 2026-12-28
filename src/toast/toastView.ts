@@ -86,6 +86,8 @@ export function resolveToastView(input: ToastViewInput): ToastView {
 export const COLLAPSE_AFTER_MS = 30_000;
 /** Generic notices are dismissed when their ✕ ring drains (default). */
 export const NOTICE_AUTO_DISMISS_MS = 30_000;
+/** FR-007-04: a saved note only needs a glance. */
+export const NOTE_SAVED_MS = 5_000;
 /** FR-009-09: the silence check-in keeps its whole 2-minute answer window. */
 export const CHECKIN_COUNTDOWN_MS = 120_000;
 
@@ -119,10 +121,12 @@ export function toastCountdownRunning(
 }
 
 /** Ring duration for what is on screen: the detection card collapses after
- *  30 s, the check-in waits 2 min, every other notice 30 s. `null` = no card. */
+ *  30 s, the check-in waits 2 min, a saved note 5 s, every other notice 30 s.
+ *  `null` = no card. */
 export function toastCountdownMs(state: ToastStateEvent): number | null {
   if (state.detection !== null) return COLLAPSE_AFTER_MS;
   if (state.notice === null) return null;
+  if (state.notice.kind === "note_saved") return NOTE_SAVED_MS;
   return state.notice.action === "checkin"
     ? CHECKIN_COUNTDOWN_MS
     : NOTICE_AUTO_DISMISS_MS;
@@ -143,6 +147,7 @@ const WARNING_KINDS: ReadonlySet<string> = new Set([
   "warning",
   "error",
   "translated_dictation_error",
+  "note_save_failed",
   "meeting_error",
   "meeting_warning",
   "meeting_limit",
@@ -251,6 +256,17 @@ const NOTICE_ACTIONS: Readonly<Record<string, NoticeAction>> = {
     labelKey: "openSettings",
     navigateSection: "settings",
     navigateSettingsTab: "intelligence/summaries",
+  },
+  // FR-007-04: the voice note just saved; the page opens on the newest one.
+  open_notes: {
+    command: "show_main_window_command",
+    labelKey: "openNotes",
+    navigateSection: "notes",
+  },
+  // A voice note the database refused: the backend still has the text.
+  retry_note_save: {
+    command: "note_retry_unsaved",
+    labelKey: "retryNoteSave",
   },
   // FR-009-02: the every-start consent reminder carries the notice text —
   // "Copiar aviso" puts it on the clipboard to paste in the meeting chat.

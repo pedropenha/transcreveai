@@ -52,6 +52,9 @@ mod imp {
     impl WindowSnapshotSource for EnumWindowsSource {
         fn snapshot(&self) -> Vec<WindowInfo> {
             let mut hwnds: Vec<HWND> = Vec::new();
+            // SAFETY: EnumWindows calls `enum_wnd_proc` synchronously on this thread, so
+            // the `hwnds` pointer in the LPARAM is valid and unaliased for every
+            // callback.
             unsafe {
                 // EnumWindows yields top-level windows only; visibility and a
                 // non-empty title filter the noise (tray icons, shell windows).
@@ -76,7 +79,9 @@ mod imp {
 
     fn read_window(hwnd: HWND) -> Option<WindowInfo> {
         let mut buf = vec![0u16; 512];
-        // `buf` is a valid 512-u16 out-buffer and `pid` a valid out-param.
+        // SAFETY: `buf` is a valid 512-u16 out-buffer whose length the binding
+        // passes, and `pid` a valid out-param; a stale `hwnd` only makes both
+        // calls fail.
         let (len, pid) = unsafe {
             let len = GetWindowTextW(hwnd, &mut buf);
             let mut pid: u32 = 0;
@@ -109,6 +114,9 @@ mod imp {
     /// the process cannot be opened (e.g. elevated/system processes — those
     /// windows keep an empty `exe_name` and simply never match a rule).
     pub(crate) fn process_image_name(pid: u32) -> Option<String> {
+        // SAFETY: `handle` stays open until `_guard` drops; `buf` holds `len` UTF-16
+        // units and the call writes at most that many, updating `len` to the
+        // written length.
         unsafe {
             let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let _guard = HandleGuard(handle);
@@ -129,6 +137,8 @@ mod imp {
 
     impl Drop for HandleGuard {
         fn drop(&mut self) {
+            // SAFETY: the guard is the only owner of a handle returned by OpenProcess, so
+            // it is closed exactly once.
             unsafe {
                 let _ = CloseHandle(self.0);
             }

@@ -89,6 +89,8 @@ define_class!(
 impl HandyPasteProvider {
     fn new(state: Arc<Mutex<TxState>>, text: String) -> Retained<Self> {
         let this = Self::alloc().set_ivars(ProviderIvars { state, text });
+        // SAFETY: `this` is a fresh allocation with its ivars set, and NSObject's `init`
+        // takes no arguments and cannot fail.
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -289,6 +291,9 @@ pub(super) fn run(
 
     // declareTypes:owner: clears the pasteboard and puts our promise on it;
     // the return value is the new changeCount.
+    // SAFETY: the argument and return types match the selector. The owner must outlive
+    // the promise: `MacPending` keeps `provider` until `settle` has replaced the
+    // contents or found them already changed.
     let change_count: NSInteger =
         unsafe { msg_send![&*pasteboard, declareTypes: &*types, owner: &*provider] };
     if change_count <= 0 {

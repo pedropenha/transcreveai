@@ -36,6 +36,7 @@ import {
 import { handleNavigatePayload } from "./components/settings/hub/pendingSettingsTab";
 import { WhatsNewGate } from "./components/whats-new";
 import MeetingConsentGate from "./components/MeetingConsentGate";
+import { useErasureOutcome } from "./hooks/useErasureOutcome";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
@@ -66,11 +67,12 @@ function App() {
   const [railCollapsed, toggleRailCollapsed] = useRailCollapsed();
   const { settings, updateSetting } = useSettings();
   const direction = getLanguageDirection(i18n.language);
-  // Home, Notetaker and Settings own their scrolling (nav / list / details
+  // Home, Notetaker, Notes and Settings own their scrolling (nav / list / details
   // scroll apart from the page).
   const isFullBleed =
     currentSection === "home" ||
     currentSection === "meetings" ||
+    currentSection === "notes" ||
     currentSection === "dictionary" ||
     currentSection === "settings";
   const refreshAudioDevices = useSettingsStore(
@@ -103,6 +105,7 @@ function App() {
   useEffect(() => {
     checkOnboardingStatus();
   }, []);
+  useErasureOutcome(onboardingStep !== null);
 
   // Initialize RTL direction when language changes
   useEffect(() => {

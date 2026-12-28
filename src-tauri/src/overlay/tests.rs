@@ -324,6 +324,8 @@ fn point_in_rect_respects_cushion_and_factor() {
 fn always_on_requires_visible_overlay() {
     let mut settings = AppSettings::default();
     settings.flowbar_visibility = crate::settings::FlowbarVisibility::Always;
+    // Explícito: o padrão de `overlay_style` no Linux é `None`.
+    settings.overlay_style = OverlayStyle::Live;
     assert!(flowbar_always_on(&settings));
     // overlay_style == None is the total kill switch (Linux default).
     settings.overlay_style = OverlayStyle::None;

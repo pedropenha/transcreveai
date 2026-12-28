@@ -117,6 +117,8 @@ fn native_windows_machine() -> Option<u16> {
     // Resolve IsWow64Process2 dynamically so merely starting Handy never raises
     // the minimum Windows version. Windows-on-ARM versions provide this API,
     // while a missing symbol or failed query safely preserves the x64 behavior.
+    // SAFETY: both names are NUL-terminated literals, kernel32 stays loaded for the whole
+    // process, and the out-params are live, writable u16 locals.
     unsafe {
         let kernel32 = GetModuleHandleW(w!("kernel32.dll")).ok()?;
         let address = GetProcAddress(kernel32, s!("IsWow64Process2"))?;
@@ -143,6 +145,8 @@ fn native_windows_machine() -> Option<u16> {
 /// meeting window (T-066) so the WebView2 FFI lives in exactly one place.
 #[cfg(target_os = "windows")]
 pub fn disable_webview2_accelerators(window: &tauri::WebviewWindow) {
+    // SAFETY: Tauri runs this closure on the UI thread that owns the controller, as
+    // WebView2 requires; each COM interface is released on drop.
     let _ = window.with_webview(|webview| unsafe {
         use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
         use windows::core::Interface;

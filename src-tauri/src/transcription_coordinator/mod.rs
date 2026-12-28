@@ -49,12 +49,14 @@ enum Command {
 
 /// `assistant` is a dictation-family binding too (F012): its press opens the
 /// panel and starts a capture whose output is routed to it — tap-to-send
-/// comes free from the coordinator's activation modes.
+/// comes free from the coordinator's activation modes. `voice_note` (F007) is
+/// the same capture with the text saved as a note.
 pub fn is_transcribe_binding(id: &str) -> bool {
     id == "transcribe"
         || id == "transcribe_with_post_process"
         || id == "transcribe_translate"
         || id == "assistant"
+        || id == crate::voice_notes::VOICE_NOTE_BINDING
 }
 
 pub struct TranscriptionCoordinator {
@@ -201,7 +203,7 @@ impl TranscriptionCoordinator {
     ) {
         let epoch = if binding_id == "assistant" {
             if self
-                .assistant_active_session()
+                .active_session()
                 .is_some_and(|session| session.binding_id != "assistant")
             {
                 return;
@@ -274,7 +276,8 @@ impl TranscriptionCoordinator {
             .clone()
     }
 
-    pub(crate) fn assistant_active_session(&self) -> Option<SessionSnapshot> {
+    /// The session holding the microphone or the pipeline, if any.
+    pub(crate) fn active_session(&self) -> Option<SessionSnapshot> {
         if self.assistant_can_start.load(Ordering::Acquire) {
             None
         } else {

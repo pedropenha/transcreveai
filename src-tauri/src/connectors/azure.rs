@@ -167,7 +167,6 @@ pub async fn create_work_item(
     url.path_segments_mut()
         .map_err(|_| invalid())?
         .push(&format!("${}", draft.work_item_type));
-    let mut url = url;
     url.query_pairs_mut().append_pair("api-version", "7.1");
     let response = http::json(
         http::client()?

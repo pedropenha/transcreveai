@@ -4,6 +4,7 @@
 //! com o recorder para o feed por-frame fora do estado Tauri.
 
 use super::engine::LoadedEngine;
+use super::hallucination::separate_segments;
 use super::language::{
     effective_language_for_model, resolve_output_language_evidence, transcribe_cpp_run_plan,
     with_model_detected_language,
@@ -431,7 +432,14 @@ impl TranscriptionManager {
                                     resolved => resolved.clone(),
                                 };
                                 Some(FinalizedStreamText {
-                                    text: stream.text().full,
+                                    text: separate_segments(
+                                        stream.text().full,
+                                        stream
+                                            .snapshot()
+                                            .segments
+                                            .iter()
+                                            .map(|segment| segment.text.as_str()),
+                                    ),
                                     output_language,
                                     supported_languages: languages.clone(),
                                 })

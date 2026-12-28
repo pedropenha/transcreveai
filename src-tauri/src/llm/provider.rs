@@ -18,5 +18,7 @@ pub trait LlmProvider: Send + Sync {
     /// Validate credentials/connectivity cheaply — `GET /models` where the
     /// endpoint offers it, a 1-token completion otherwise. This connectivity
     /// check does not prove the selected model can generate a response.
+    /// Ainda sem chamador (tela de provedores).
+    #[allow(dead_code)]
     async fn health_check(&self) -> Result<HealthReport, LlmError>;
 }
